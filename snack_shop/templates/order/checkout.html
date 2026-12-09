@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+{% block title %}Thanh toán{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+<div class="row">
+    <div class="col-md-7">
+        <h4 class="mb-1">Thông tin giao hàng</h4>
+        <p class="text-muted small mb-3"><span class="text-danger">*</span> Thông tin bắt buộc nhập</p>
+        <form method="POST" id="checkoutForm"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="mb-3">
+                <label class="form-label">Họ tên người nhận <span class="text-danger" title="Bắt buộc">*</span></label>
+                <input type="text" name="receiver_name" class="form-control" value="{{ current_user.full_name }}" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Số điện thoại <span class="text-danger" title="Bắt buộc">*</span></label>
+                <input type="text" name="receiver_phone" class="form-control" value="{{ current_user.phone or '' }}"
+                       placeholder="Vd: 0912345678" pattern="0[0-9]{9}" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Địa chỉ giao hàng <span class="text-danger" title="Bắt buộc">*</span></label>
+                <textarea name="shipping_address" class="form-control" rows="2" required>{{ current_user.address or '' }}</textarea>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Ghi chú (tùy chọn)</label>
+                <textarea name="note" class="form-control" rows="2"></textarea>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label d-block">Phương thức thanh toán</label>
+                <div class="d-flex gap-3">
+                    <label class="payment-option">
+                        <input type="radio" name="payment_method" value="cod" checked>
+                        <span>💵 Thanh toán khi nhận hàng (COD)</span>
+                    </label>
+                    {% if payos_enabled() %}
+                    <label class="payment-option">
+                        <input type="radio" name="payment_method" value="bank_transfer">
+                        <span>🏦 Chuyển khoản ngân hàng</span>
+                    </label>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% if payos_enabled() %}<p id="payosNote" class="small text-muted" style="display:none;">Chọn chuyển khoản: sau khi đặt hàng bạn sẽ được chuyển sang cổng thanh toán payOS để quét mã QR. Đơn chưa thanh toán sau 24 giờ sẽ tự động bị hủy.</p>{% endif %}
+
+            <button type="submit" class="btn btn-brand btn-lg w-100">Đặt hàng</button>
+        </form>
+    </div>
+
+    <div class="col-md-5">
+        <h4 class="mb-3">Đơn hàng của bạn</h4>
+        <ul class="list-group mb-3">
+            {% for item in items %}
+            <li class="list-group-item d-flex justify-content-between">
+                <span>{{ item.product.name }} x{{ item.quantity }}</span>
+                <span>{{ item.subtotal | vnd }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+
+        <div class="voucher-card mb-3 text-start" id="voucherBox">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <label class="form-label fw-bold mb-0">🎟️ Mã giảm giá (có thể áp dụng nhiều mã)</label>
+                <button type="button" class="btn btn-sm btn-link p-0" id="togglePickerBtn">Chọn mã có sẵn</button>
+            </div>
+
+            <ul class="list-unstyled mb-2" id="appliedVoucherList">
+                {% for voucher, voucher_discount in applied %}
+                <li class="d-flex justify-content-between align-items-center mb-2" data-code="{{ voucher.code }}">
+                    <div>
+                        <span class="badge" style="background-color:#E4292C;">{{ voucher.code }}</span>
+                        <span class="small text-success ms-1">-{{ voucher_discount | vnd }}</span>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-secondary js-remove-voucher" data-code="{{ voucher.code }}">Gỡ</button>
+                </li>
+                {% endfor %}
+            </ul>
+            <button type="button" class="btn btn-sm btn-link p-0 text-muted mb-2 {% if applied|length <= 1 %}d-none{% endif %}" id="clearVouchersBtn">Gỡ toàn bộ mã</button>
+
+            <div id="voucherPicker" class="voucher-picker mb-2" style="display:none;"></div>
+
+            <form id="applyVoucherForm" class="d-flex gap-2">
+                <input type="text" name="voucher_code" id="voucherCodeInput" class="form-control" placeholder="Nhập thêm mã voucher...">
+                <button type="submit" class="btn btn-outline-brand">Áp dụng</button>
+            </form>
+            <div id="voucherMessage" class="small mt-2"></div>
+        </div>
+
+        <ul class="list-group" id="orderSummary">
+            <li class="list-group-item d-flex justify-content-between">
+                <span>Tạm tính</span>
+                <span id="summarySubtotal">{{ subtotal | vnd }}</span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between text-success" id="summaryDiscountRow" {% if discount <= 0 %}style="display:none;"{% endif %}>
+                <span id="summaryDiscountLabel">Tổng giảm giá ({{ applied|length }} mã)</span>
+                <span id="summaryDiscount">-{{ discount | vnd }}</span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between fw-bold fs-5">
+                <span>Tổng cộng</span>
+                <span style="color:#B71C1C;" id="summaryTotal">{{ total | vnd }}</span>
+            </li>
+        </ul>
+    </div>
+</div>
+</div>
+
+<script>
+(function () {
+    // ---------- Chọn phương thức thanh toán ----------
+    const paymentRadios = document.querySelectorAll('input[name="payment_method"]');
+    function updatePaymentNote() {
+        const selected = document.querySelector('input[name="payment_method"]:checked').value;
+        const pn = document.getElementById("payosNote");
+        if (pn) pn.style.display = selected === "bank_transfer" ? "block" : "none";
+    }
+    paymentRadios.forEach(r => r.addEventListener("change", updatePaymentNote));
+    updatePaymentNote();
+
+    // ---------- Voucher: áp dụng / gỡ qua AJAX, KHÔNG reload trang ----------
+    const voucherMessage = document.getElementById("voucherMessage");
+    const appliedList = document.getElementById("appliedVoucherList");
+    const clearBtn = document.getElementById("clearVouchersBtn");
+    const codeInput = document.getElementById("voucherCodeInput");
+
+    function fmtVND(n) {
+        return Math.round(n).toLocaleString("vi-VN") + "đ";
+    }
+
+    function renderSummary(data) {
+        document.getElementById("summarySubtotal").textContent = fmtVND(data.subtotal);
+        document.getElementById("summaryTotal").textContent = fmtVND(data.total);
+        const discountRow = document.getElementById("summaryDiscountRow");
+        if (data.discount > 0) {
+            discountRow.style.display = "flex";
+            document.getElementById("summaryDiscountLabel").textContent = "Tổng giảm giá (" + data.applied.length + " mã)";
+            document.getElementById("summaryDiscount").textContent = "-" + fmtVND(data.discount);
+        } else {
+            discountRow.style.display = "none";
+        }
+
+        appliedList.innerHTML = data.applied.map(function (v) {
+            return '<li class="d-flex justify-content-between align-items-center mb-2" data-code="' + v.code + '">' +
+                '<div><span class="badge" style="background-color:#E4292C;">' + v.code + '</span>' +
+                '<span class="small text-success ms-1">-' + fmtVND(v.discount) + '</span></div>' +
+                '<button type="button" class="btn btn-sm btn-outline-secondary js-remove-voucher" data-code="' + v.code + '">Gỡ</button>' +
+                '</li>';
+        }).join("");
+        clearBtn.classList.toggle("d-none", data.applied.length <= 1);
+        bindRemoveButtons();
+    }
+
+    function showMessage(text, ok) {
+        voucherMessage.textContent = text || "";
+        voucherMessage.className = "small mt-2 " + (ok ? "text-success" : "text-danger");
+    }
+
+    function postVoucherAction(url, formData) {
+        return fetch(url, {
+            method: "POST",
+            headers: { "X-Requested-With": "XMLHttpRequest", "X-CSRFToken": (document.querySelector('meta[name="csrf-token"]') || {}).content || "" },
+            body: formData || new FormData(),
+        }).then(function (res) { return res.json(); });
+    }
+
+    function bindRemoveButtons() {
+        document.querySelectorAll(".js-remove-voucher").forEach(function (btn) {
+            btn.onclick = function () {
+                const code = btn.getAttribute("data-code");
+                postVoucherAction("{{ url_for('order.remove_voucher', code='__CODE__') }}".replace("__CODE__", code))
+                    .then(function (data) {
+                        renderSummary(data);
+                        showMessage(data.message, data.ok);
+                    });
+            };
+        });
+    }
+    bindRemoveButtons();
+
+    document.getElementById("applyVoucherForm").addEventListener("submit", function (e) {
+        e.preventDefault();
+        const code = codeInput.value.trim();
+        if (!code) return;
+        const fd = new FormData();
+        fd.append("voucher_code", code);
+        postVoucherAction("{{ url_for('order.apply_voucher') }}", fd).then(function (data) {
+            renderSummary(data);
+            showMessage(data.message, data.ok);
+            if (data.ok) { codeInput.value = ""; refreshPicker(); }
+        });
+    });
+
+    clearBtn.addEventListener("click", function () {
+        postVoucherAction("{{ url_for('order.clear_vouchers') }}").then(function (data) {
+            renderSummary(data);
+            showMessage(data.message, data.ok);
+            refreshPicker();
+        });
+    });
+
+    // ---------- Chọn nhanh voucher có sẵn (không cần sang trang khác) ----------
+    const pickerBox = document.getElementById("voucherPicker");
+    const toggleBtn = document.getElementById("togglePickerBtn");
+    let pickerLoaded = false;
+
+    function refreshPicker() {
+        pickerLoaded = false;
+        if (pickerBox.style.display !== "none") loadPicker();
+    }
+
+    function loadPicker() {
+        pickerBox.innerHTML = '<p class="small text-muted mb-0">Đang tải...</p>';
+        fetch("{{ url_for('order.voucher_suggestions') }}", { headers: { "X-Requested-With": "XMLHttpRequest", "X-CSRFToken": (document.querySelector('meta[name="csrf-token"]') || {}).content || "" } })
+            .then(function (res) { return res.json(); })
+            .then(function (list) {
+                pickerLoaded = true;
+                if (!list.length) {
+                    pickerBox.innerHTML = '<p class="small text-muted mb-0">Không có mã nào khả dụng lúc này.</p>';
+                    return;
+                }
+                pickerBox.innerHTML = list.map(function (v) {
+                    const disabled = !v.meets_min;
+                    return '<div class="voucher-picker-item ' + (disabled ? "disabled" : "") + '" data-code="' + v.code + '">' +
+                        '<div><strong>' + v.code + '</strong> &mdash; ' + v.discount_text + '</div>' +
+                        '<div class="small text-muted">' + (v.description || "") + ' (đơn tối thiểu ' + v.min_order_display + ')</div>' +
+                        '</div>';
+                }).join("");
+                pickerBox.querySelectorAll(".voucher-picker-item:not(.disabled)").forEach(function (el) {
+                    el.addEventListener("click", function () {
+                        const fd = new FormData();
+                        fd.append("voucher_code", el.getAttribute("data-code"));
+                        postVoucherAction("{{ url_for('order.apply_voucher') }}", fd).then(function (data) {
+                            renderSummary(data);
+                            showMessage(data.message, data.ok);
+                            if (data.ok) refreshPicker();
+                        });
+                    });
+                });
+            });
+    }
+
+    toggleBtn.addEventListener("click", function () {
+        const showing = pickerBox.style.display !== "none";
+        pickerBox.style.display = showing ? "none" : "block";
+        toggleBtn.textContent = showing ? "Chọn mã có sẵn" : "Ẩn danh sách mã";
+        if (!showing && !pickerLoaded) loadPicker();
+    });
+})();
+</script>
+{% endblock %}

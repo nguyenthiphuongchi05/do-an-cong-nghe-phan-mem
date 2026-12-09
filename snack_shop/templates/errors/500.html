@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Hệ thống gặp lỗi{% endblock %}
+{% block content %}
+<div class="container py-5 text-center">
+    <h1 class="display-3 fw-bold">500</h1>
+    <h4>Hệ thống gặp lỗi</h4>
+    <p class="text-muted">Đã có lỗi xảy ra, sự cố đã được ghi vào nhật ký hệ thống. Vui lòng thử lại sau.</p>
+    <a href="{{ url_for('home.index') }}" class="btn btn-brand">Về trang chủ</a>
+</div>
+{% endblock %}

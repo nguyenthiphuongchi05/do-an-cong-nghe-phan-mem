@@ -1,0 +1,27 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Nhân sự{% endblock %}
+{% block page_title %}Nhân sự{% endblock %}
+{% block content %}
+<div class="admin-panel">
+<div class="admin-panel-header">
+  <div class="text-muted small">{% if chain %}Bạn quản lý quản lý chi nhánh và nhân viên ở mọi chi nhánh. Tài khoản Admin và Quản lý chuỗi do Admin cấp.{% else %}Bạn quản lý nhân viên của chi nhánh {{ current_user.branch.name }}. Muốn tạo quản lý hoặc đổi chi nhánh hãy liên hệ Quản lý chuỗi / Admin.{% endif %}</div>
+  <a href="{{ url_for('team.add_member') }}" class="btn btn-brand">+ Thêm {% if chain %}nhân sự{% else %}nhân viên{% endif %}</a>
+</div>
+{% if chain %}
+<form method="get" class="d-flex gap-2 p-3"><select name="branch" class="form-select form-select-sm" style="max-width:240px" onchange="this.form.submit()">
+  <option value="">Mọi chi nhánh</option>{% for b in all_branches %}<option value="{{ b.id }}" {% if branch_filter == b.id|string %}selected{% endif %}>{{ b.code }} - {{ b.name }}</option>{% endfor %}</select></form>
+{% endif %}
+<div class="table-responsive"><table class="table admin-table align-middle mb-0">
+<thead><tr><th>Họ tên</th><th>Email</th><th>Vai trò</th><th>Chi nhánh</th><th>Trạng thái</th><th>Đăng nhập gần nhất</th><th>Thao tác</th></tr></thead><tbody>
+{% for u in users %}<tr><td>{{ u.full_name }}<div class="small text-muted">{{ u.phone or '' }}</div></td><td>{{ u.email }}</td>
+<td><span class="badge {{ u.role_badge_class }}">{{ u.role_label }}</span></td><td>{{ u.branch.code if u.branch else '—' }}</td>
+<td>{% if u.is_locked %}<span class="badge bg-secondary">Đã khóa</span>{% else %}<span class="badge bg-success">Hoạt động</span>{% endif %}</td>
+<td class="small">{{ u.last_login_at.strftime('%d/%m/%Y %H:%M') if u.last_login_at else 'Chưa đăng nhập' }}</td>
+<td class="text-nowrap">
+  <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('team.edit_member', user_id=u.id) }}">Sửa</a>
+  <form method="post" action="{{ url_for('team.toggle_lock', user_id=u.id) }}" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-{{ 'success' if u.is_locked else 'danger' }}">{{ 'Mở khóa' if u.is_locked else 'Khóa' }}</button></form>
+  <form method="post" action="{{ url_for('team.reset_member_password', user_id=u.id) }}" class="d-inline" onsubmit="return confirm('Đặt lại mật khẩu (hệ thống tự tạo mật khẩu tạm)?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-secondary">Đặt lại MK</button></form>
+</td></tr>
+{% else %}<tr><td colspan="7" class="text-center text-muted py-4">Chưa có tài khoản nào.</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Chuyển kho{% endblock %}
+{% block page_title %}Chuyển kho giữa chi nhánh{% endblock %}
+{% block content %}
+<div class="admin-panel">
+<div class="admin-panel-header"><div class="text-muted small">Chi nhánh gửi bị trừ kho ngay; chi nhánh nhận xác nhận "Đã nhận" thì mới được cộng kho. Hủy / từ chối sẽ hoàn lại kho chi nhánh gửi.</div>
+    {% if branch_id %}<a href="{{ url_for('transfer.create_transfer') }}" class="btn btn-brand">+ Chuyển hàng</a>{% endif %}</div>
+{% if not branch_id %}<div class="alert alert-info m-3">Chọn một chi nhánh ở thanh phía trên để lập hoặc xác nhận phiếu chuyển.</div>{% endif %}
+<form method="get" class="d-flex gap-2 p-3">
+  <select name="status" class="form-select form-select-sm" style="max-width:200px" onchange="this.form.submit()">
+    <option value="">Mọi trạng thái</option>
+    <option value="in_transit" {% if status == 'in_transit' %}selected{% endif %}>Đang chuyển</option>
+    <option value="received" {% if status == 'received' %}selected{% endif %}>Đã nhận</option>
+    <option value="cancelled" {% if status == 'cancelled' %}selected{% endif %}>Đã hủy</option>
+  </select></form>
+<div class="table-responsive"><table class="table admin-table align-middle mb-0">
+<thead><tr><th>Mã</th><th>Thời gian</th><th>Sản phẩm</th><th class="text-end">Tổng SL</th><th>Từ</th><th>Đến</th><th>Trạng thái</th><th>Ghi chú</th><th></th></tr></thead><tbody>
+{% for t in rows %}<tr><td><b>{{ t.code }}</b></td><td>{{ t.created_at.strftime('%d/%m/%Y %H:%M') }}<div class="small text-muted">{{ t.created_by.full_name if t.created_by else '' }}</div></td><td>{% for pr, q in t.lines %}<div>{{ pr.name }} <span class="text-muted">× {{ q }}</span></div>{% endfor %}</td>
+<td class="text-end">{{ t.total_quantity }}</td><td>{{ t.from_branch.name }}</td><td>{{ t.to_branch.name }}</td>
+<td><span class="badge {{ t.status_class }}">{{ t.status_label }}</span>
+  {% if t.handled_at %}<div class="small text-muted">{{ t.handled_at.strftime('%d/%m %H:%M') }}{% if t.handled_by %} · {{ t.handled_by.full_name }}{% endif %}</div>{% endif %}</td>
+<td class="small">{{ t.note or '' }}{% if t.response_note %}<div class="text-danger">{{ t.response_note }}</div>{% endif %}</td>
+<td class="text-nowrap">
+{% if t.status == 'in_transit' and branch_id == t.to_branch_id %}
+  <form method="post" action="{{ url_for('transfer.receive_transfer', transfer_id=t.id) }}" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-success">Đã nhận</button></form>
+  <form method="post" action="{{ url_for('transfer.cancel_transfer', transfer_id=t.id) }}" class="d-inline" onsubmit="var r=prompt('Lý do từ chối nhận hàng:'); if(!r){return false;} this.reason.value=r;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="reason"><button class="btn btn-sm btn-outline-danger">Từ chối</button></form>
+{% elif t.status == 'in_transit' and branch_id == t.from_branch_id %}
+  <form method="post" action="{{ url_for('transfer.cancel_transfer', transfer_id=t.id) }}" class="d-inline" onsubmit="return confirm('Thu hồi phiếu và hoàn hàng về kho?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-secondary">Thu hồi</button></form>
+{% endif %}</td></tr>
+{% else %}<tr><td colspan="9" class="text-center text-muted py-4">Chưa có lần chuyển kho nào.</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

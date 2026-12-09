@@ -1,0 +1,225 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Doanh thu & lợi nhuận{% endblock %}
+{% block page_title %}Doanh thu & lợi nhuận{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-end mb-3">
+    <form method="get" class="d-flex gap-2">
+        <select name="days" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="7" {% if days == 7 %}selected{% endif %}>7 ngày qua</option>
+            <option value="30" {% if days == 30 %}selected{% endif %}>30 ngày qua</option>
+            <option value="90" {% if days == 90 %}selected{% endif %}>90 ngày qua</option>
+        </select>
+    </form>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="stat-icon" style="background-color:#FFF3F0;">💰</div>
+            <div><div class="stat-value">{{ total_revenue | vnd }}</div><div class="stat-label">Tổng doanh thu ({{ days }} ngày)</div></div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="stat-icon" style="background-color:#FFF8E1;">🧾</div>
+            <div><div class="stat-value">{{ total_orders }}</div><div class="stat-label">Tổng số đơn (không tính đơn hủy)</div></div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="stat-icon" style="background-color:#E8F5E9;">💹</div>
+            <div><div class="stat-value">{{ total_profit | vnd }}</div><div class="stat-label">Lợi nhuận gộp{% if margin is not none %} ({{ margin }}% trên doanh thu có giá vốn){% endif %}</div></div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="stat-icon" style="background-color:#F0F4FF;">📊</div>
+            <div><div class="stat-value">{{ avg_order_value | vnd }}</div><div class="stat-label">Giá trị đơn trung bình</div></div>
+        </div>
+    </div>
+</div>
+
+<div class="admin-panel mb-4">
+    <h5 class="mb-3">Doanh thu theo ngày</h5>
+{% if total_revenue %}
+    <div class="chart-box"><canvas id="revenueChart"></canvas></div>
+{% else %}
+    <p class="text-muted mb-0">Chưa có đơn hàng nào trong khoảng thời gian này.</p>
+{% endif %}
+</div>
+
+{% if total_revenue %}
+<div class="row g-3 mb-4">
+    <div class="col-lg-6">
+        <div class="admin-panel h-100">
+            <h5 class="mb-3">Cơ cấu doanh thu theo danh mục</h5>
+            {% if cat_chart %}<div class="chart-box"><canvas id="catChart"></canvas></div>{% else %}<p class="text-muted mb-0">Chưa có dữ liệu.</p>{% endif %}
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="admin-panel h-100">
+            <h5 class="mb-1">Giá trị đơn trung bình theo ngày</h5>
+            <p class="small text-muted mb-3">Trung bình cả kỳ: <b>{{ avg_order_value | vnd }}</b> / đơn ({{ total_orders }} đơn)</p>
+            <div class="chart-box"><canvas id="avgChart"></canvas></div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% if chart2 %}
+<div class="admin-panel mb-4">
+    <h5 class="mb-3">{{ chart2.title }}</h5>
+    <div class="chart-box"><canvas id="chart2"></canvas></div>
+</div>
+{% endif %}
+
+<div class="admin-panel mb-4">
+    <h5 class="mb-3">Khách mua nhiều nhất</h5>
+    {% if top_customers %}
+    <div class="row g-3 align-items-center">
+        <div class="col-lg-6">
+            <table class="table admin-table mb-0">
+                <thead><tr><th>#</th><th>Khách hàng</th><th class="text-end">Số đơn</th><th class="text-end">Tổng chi tiêu</th></tr></thead>
+                <tbody>
+                {% for uid, name, email, cnt, spent in top_customers %}
+                <tr><td>{{ loop.index }}</td>
+                    <td>{% if current_user.has_permission('customer.view') %}<a href="{{ url_for('admin.customer_detail', user_id=uid) }}">{{ name }}</a>{% else %}{{ name }}{% endif %}<div class="small text-muted">{{ email }}</div></td>
+                    <td class="text-end">{{ cnt }}</td><td class="text-end">{{ spent | vnd }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="col-lg-6"><div class="chart-box" style="height:260px"><canvas id="custChart"></canvas></div></div>
+    </div>
+    <p class="small text-muted mt-2 mb-0">Tính theo tổng giá trị đơn không bị hủy trong {{ days }} ngày, không gồm khách lẻ mua tại quầy.</p>
+    {% else %}
+    <p class="text-muted mb-0">Chưa có khách đặt hàng trong khoảng thời gian này.</p>
+    {% endif %}
+</div>
+
+<div class="admin-panel">
+    <h5 class="mb-3">Top 5 sản phẩm bán chạy</h5>
+    {% if top_products %}
+    <table class="table admin-table mb-0">
+        <thead><tr><th>Sản phẩm</th><th>Số lượng đã bán</th><th>Doanh thu</th></tr></thead>
+        <tbody>
+            {% for name, qty, revenue in top_products %}
+            <tr>
+                <td>{{ name }}</td>
+                <td>{{ qty }}</td>
+                <td>{{ revenue | vnd }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="text-muted mb-0">Chưa có dữ liệu bán hàng trong khoảng thời gian này.</p>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if total_revenue or top_customers %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+const vnd = n => new Intl.NumberFormat('vi-VN').format(n) + 'đ';
+const short = n => n >= 1e6 ? (n / 1e6) + 'tr' : n >= 1e3 ? (n / 1e3) + 'k' : n;
+const palette = ['#FF8A1F', '#2563EB', '#16A34A', '#9333EA', '#E04A2B', '#0EA5E9', '#EAB308', '#64748B'];
+const labels = {{ labels | tojson }};
+const dayLabels = labels.map(d => d.slice(8, 10) + '/' + d.slice(5, 7));
+const fullDay = i => labels[i].split('-').reverse().join('/');
+const lineScales = {
+    x: { grid: { display: false }, ticks: { maxTicksLimit: 12, color: '#64748B' } },
+    y: { beginAtZero: true, grid: { color: '#EEF2F6' }, border: { display: false }, ticks: { color: '#64748B', callback: short } },
+};
+{% if total_revenue %}
+// 1) Doanh thu theo ngày: biểu đồ đường có tô vùng
+new Chart(document.getElementById('revenueChart'), {
+    type: 'line',
+    data: { labels: dayLabels, datasets: [{
+        label: 'Doanh thu', data: {{ revenues | tojson }}, borderColor: '#E04A2B', backgroundColor: 'rgba(255,138,31,0.15)',
+        fill: true, tension: 0.3, pointRadius: 2, pointHoverRadius: 5, borderWidth: 2.5 }] },
+    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { display: false }, tooltip: { callbacks: {
+            title: items => fullDay(items[0].dataIndex), label: ctx => ' ' + vnd(ctx.parsed.y) } } },
+        scales: lineScales },
+});
+// 2) Biểu đồ tròn (khuyên) theo danh mục, tổng tiền hiện ở giữa
+{% if cat_chart %}
+const cat = {{ cat_chart | tojson }};
+const centerText = { id: 'centerText', afterDraw(chart) {
+    const a = chart.chartArea, ctx = chart.ctx, x = (a.left + a.right) / 2, y = (a.top + a.bottom) / 2;
+    ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#64748B'; ctx.font = '13px sans-serif'; ctx.fillText('Tổng doanh thu', x, y - 14);
+    ctx.fillStyle = '#1E293B'; ctx.font = 'bold 20px sans-serif'; ctx.fillText(vnd(cat.total), x, y + 10);
+    ctx.restore(); } };
+// Hiện sẵn % trên từng phần (không cần rê chuột); phần dưới 4% quá nhỏ nên chỉ ghi ở chú thích
+const sliceLabels = { id: 'sliceLabels', afterDatasetsDraw(chart) {
+    const ctx = chart.ctx;
+    ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 15px sans-serif';
+    chart.getDatasetMeta(0).data.forEach((arc, i) => {
+        const pct = cat.values[i] * 100 / cat.total;
+        if (pct < 4 || !chart.getDataVisibility(i)) return;
+        const p = arc.tooltipPosition();
+        ctx.fillStyle = palette[i % palette.length] === '#EAB308' ? '#1E293B' : '#FFFFFF';
+        ctx.fillText(Math.round(pct) + '%', p.x, p.y);
+    });
+    ctx.restore(); } };
+// Chú thích ghi sẵn cả số tiền và %
+const catLegend = chart => cat.labels.map((l, i) => ({
+    text: l + ': ' + vnd(cat.values[i]) + ' (' + Math.round(cat.values[i] * 100 / cat.total) + '%)',
+    fillStyle: palette[i % palette.length], strokeStyle: '#fff', lineWidth: 2,
+    hidden: !chart.getDataVisibility(i), index: i }));
+new Chart(document.getElementById('catChart'), {
+    type: 'doughnut',
+    data: { labels: cat.labels, datasets: [{ data: cat.values, backgroundColor: palette, borderWidth: 2, borderColor: '#fff' }] },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '62%',
+        plugins: { legend: { position: 'bottom', labels: { generateLabels: catLegend } }, tooltip: { callbacks: {
+            label: ctx => ' ' + ctx.label + ': ' + vnd(ctx.parsed) + ' (' + Math.round(ctx.parsed * 100 / cat.total) + '%)' } } } },
+    plugins: [centerText, sliceLabels],
+});
+{% endif %}
+// 3) Giá trị đơn trung bình theo ngày + đường trung bình cả kỳ
+const avgAll = {{ avg_order_value }};
+new Chart(document.getElementById('avgChart'), {
+    type: 'line',
+    data: { labels: dayLabels, datasets: [
+        { label: 'Giá trị đơn trung bình', data: {{ avg_values | tojson }}, borderColor: '#2563EB', backgroundColor: '#2563EB',
+          tension: 0.3, pointRadius: 3, borderWidth: 2.5, spanGaps: true },
+        { label: 'Trung bình cả kỳ', data: labels.map(() => avgAll), borderColor: '#94A3B8', borderDash: [6, 4],
+          pointRadius: 0, borderWidth: 1.5 } ] },
+    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: {
+            title: items => fullDay(items[0].dataIndex),
+            label: ctx => ctx.parsed.y === null ? '' : ' ' + ctx.dataset.label + ': ' + vnd(ctx.parsed.y) } } },
+        scales: lineScales },
+});
+{% endif %}
+{% if chart2 %}
+const c2 = {{ chart2 | tojson }};
+new Chart(document.getElementById('chart2'), {
+    type: 'line',
+    data: { labels: dayLabels,
+        datasets: c2.series.map((s, i) => ({ label: s.name + ' (' + vnd(s.total) + ')', data: s.values,
+            borderColor: palette[i % 8], backgroundColor: palette[i % 8], tension: 0.25, pointRadius: 0, borderWidth: 2 })) },
+    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+        plugins: { tooltip: { callbacks: { label: ctx => ' ' + ctx.dataset.label.split(' (')[0] + ': ' + vnd(ctx.parsed.y) } } },
+        scales: lineScales }
+});
+{% endif %}
+{% if top_customers %}
+// 4) Khách mua nhiều nhất: cột ngang
+const cust = {{ top_customers | tojson }};
+new Chart(document.getElementById('custChart'), {
+    type: 'bar',
+    data: { labels: cust.map(c => c[1]), datasets: [{ data: cust.map(c => c[4]), backgroundColor: '#FF8A1F', borderRadius: 6, maxBarThickness: 28 }] },
+    options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ' ' + vnd(ctx.parsed.x) + ' · ' + cust[ctx.dataIndex][3] + ' đơn' } } },
+        scales: { x: { beginAtZero: true, grid: { color: '#EEF2F6' }, border: { display: false }, ticks: { color: '#64748B', callback: short } },
+                  y: { grid: { display: false }, ticks: { color: '#334155' } } } }
+});
+{% endif %}
+</script>
+{% endif %}
+{% endblock %}

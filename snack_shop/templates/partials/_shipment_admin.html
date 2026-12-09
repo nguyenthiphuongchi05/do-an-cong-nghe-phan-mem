@@ -1,0 +1,27 @@
+{# Panel vận đơn cho nhân viên. Cần biến: order. #}
+{% if order.channel != 'counter' and (order.shipment or order.status == 'shipping') %}
+{% set sh = order.shipment %}
+<div class="admin-panel mb-3">
+    <h5>Vận đơn</h5>
+    {% if sh %}
+    <p class="mb-1">Mã vận đơn: <strong>{{ sh.tracking_code }}</strong> · {{ sh.carrier }}</p>
+    <p class="mb-1">Trạm trung chuyển: {{ hub_for_order(order) }}</p>
+    {% if sh.driver_name %}<p class="mb-1">Shipper giao: {{ sh.driver_name }}{% if sh.driver_phone %} · {{ sh.driver_phone }}{% endif %}</p>{% endif %}
+    <p class="mb-2">Trạng thái: <span class="badge bg-info text-dark">{{ ship_label(sh.status) }}</span>
+        {% if sh.driver_rating %} · Khách chấm tài xế: <strong>{{ '★' * sh.driver_rating }}{{ '☆' * (5 - sh.driver_rating) }}</strong>{% if sh.driver_rating_comment %} "{{ sh.driver_rating_comment }}"{% endif %}{% endif %}</p>
+    {% endif %}
+    {% if order.status == 'shipping' and current_user.has_permission('order.process') %}
+    {% set nxt = ship_next(sh.status if sh else 'created') if sh else ['picked_up'] %}
+    {% if nxt %}
+    <form method="POST" action="{{ url_for('admin.update_shipment', order_id=order.id) }}" class="d-flex flex-wrap gap-2 align-items-center"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ request.path }}">
+        <input name="note" class="form-control form-control-sm" style="max-width:260px;" placeholder="Ghi chú hiện cho khách (bỏ trống: hệ thống tự ghi)" maxlength="255">
+        {% for s in nxt %}
+        <button name="ship_status" value="{{ s }}" class="btn btn-sm {{ 'btn-success' if s == 'delivered' else ('btn-outline-danger' if s in ('failed', 'returned') else 'btn-outline-primary') }}"
+                {% if s == 'returned' %}onclick="return confirm('Hoàn hàng sẽ hủy đơn và hoàn lại tồn kho. Tiếp tục?')"{% endif %}>{{ ship_label(s) }}</button>
+        {% endfor %}
+    </form>
+    {% endif %}
+    {% endif %}
+</div>
+{% endif %}

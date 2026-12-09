@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Mã giảm giá{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+<h3 class="section-title mb-4">🎟️ Mã giảm giá đang có</h3>
+
+<div class="row g-3">
+    {% for v in vouchers %}
+    <div class="col-md-4">
+        <div class="voucher-card h-100 d-flex flex-column justify-content-between">
+            <div>
+                <span class="badge mb-2" style="background-color:#E4292C;">{{ v.code }}</span>
+                <p class="mb-1 fw-bold">
+                    {% if v.discount_type == 'percent' %}
+                    Giảm {{ v.discount_value }}%{% if v.max_discount_amount %} (tối đa {{ v.max_discount_amount | vnd }}){% endif %}
+                    {% else %}
+                    Giảm {{ v.discount_value | vnd }}
+                    {% endif %}
+                </p>
+                <p class="small text-muted mb-2">{{ v.description or '' }}{% if v.branch_id %} <span class="badge bg-info text-dark">Chỉ {{ v.scope_label }}</span>{% endif %}</p>
+                <p class="small text-muted mb-0">Đơn tối thiểu: {{ v.min_order_amount | vnd }}</p>
+                {% if v.days_left is not none %}
+                    {% if v.days_left <= 3 %}
+                    <span class="expiry-badge urgent">⏳ Còn {{ v.days_left }} ngày</span>
+                    {% else %}
+                    <span class="expiry-badge normal">Còn {{ v.days_left }} ngày</span>
+                    {% endif %}
+                {% endif %}
+            </div>
+            {% if v.code in used_codes %}
+                <span class="used-badge mt-2">Bạn đã dùng mã này</span>
+            {% elif current_user.is_authenticated %}
+                {% if v.id in saved_ids %}
+                <button class="btn btn-sm btn-brand w-100 mt-2" disabled>Đã lưu</button>
+                {% else %}
+                <form method="POST" action="{{ url_for('voucher.save_voucher', voucher_id=v.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-outline-brand w-100 mt-2">Lưu mã</button>
+                </form>
+                {% endif %}
+            {% else %}
+            <a href="{{ url_for('auth.login') }}" class="btn btn-sm btn-outline-brand w-100 mt-2">Đăng nhập để lưu mã</a>
+            {% endif %}
+        </div>
+    </div>
+    {% else %}
+    <p class="text-muted text-center">Hiện chưa có mã giảm giá nào.</p>
+    {% endfor %}
+</div>
+</div>
+{% endblock %}

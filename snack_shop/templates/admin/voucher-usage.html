@@ -1,0 +1,36 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Lịch sử dùng voucher {{ voucher.code }}{% endblock %}
+{% block page_title %}Lịch sử sử dụng voucher{% endblock %}
+
+{% block content %}
+<a href="{{ url_for('admin.vouchers') }}" class="small d-inline-block mb-3">&larr; Quay lại danh sách voucher</a>
+<div class="admin-panel">
+<h5 class="mb-1">Mã <span class="badge" style="background-color:#E4292C;">{{ voucher.code }}</span></h5>
+<p class="text-muted mb-4">
+    Đã dùng {{ voucher.used_count }}{% if voucher.usage_limit %} / {{ voucher.usage_limit }}{% endif %} lượt
+    &bull; Tổng số tiền đã giảm cho khách:
+    <strong>{{ usages | sum(attribute='0.discount_amount') | vnd }}</strong>
+</p>
+
+{% if usages %}
+<table class="table admin-table mb-0">
+    <thead>
+        <tr><th>Khách hàng</th><th>Email</th><th>Mã đơn</th><th>Ngày đặt</th><th>Số tiền giảm</th></tr>
+    </thead>
+    <tbody>
+        {% for ov, order, user in usages %}
+        <tr>
+            <td>{{ user.full_name }}</td>
+            <td>{{ user.email }}</td>
+            <td><a href="{{ url_for('admin.orders') }}">{{ order.code }}</a></td>
+            <td>{{ order.created_at|vn_dt('%d/%m/%Y %H:%M') }}</td>
+            <td>{{ ov.discount_amount | vnd }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p class="text-muted mb-0">Chưa có khách hàng nào dùng mã này.</p>
+{% endif %}
+</div>
+{% endblock %}

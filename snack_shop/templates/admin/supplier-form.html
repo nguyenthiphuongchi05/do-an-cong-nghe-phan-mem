@@ -1,0 +1,46 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}{% if mode == 'add' %}Thêm nhà cung cấp{% else %}Sửa nhà cung cấp{% endif %}{% endblock %}
+{% block page_title %}{% if mode == 'add' %}Thêm nhà cung cấp mới{% else %}Sửa nhà cung cấp: {{ supplier.name }}{% endif %}{% endblock %}
+
+{% block content %}
+<div class="admin-panel">
+<form method="POST" class="col-md-8">
+    {{ form.hidden_tag() }}
+
+    <div class="mb-3">
+        {{ form.name.label(class="form-label") }}
+        {{ form.name(class="form-control") }}
+    </div>
+
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            {{ form.contact_name.label(class="form-label") }}
+            {{ form.contact_name(class="form-control") }}
+        </div>
+        <div class="col-md-6 mb-3">
+            {{ form.phone.label(class="form-label") }}
+            {{ form.phone(class="form-control") }}
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            {{ form.email.label(class="form-label") }}
+            {{ form.email(class="form-control") }}
+        </div>
+        <div class="col-md-6 mb-3">
+            {{ form.address.label(class="form-label") }}
+            {{ form.address(class="form-control") }}
+        </div>
+    </div>
+
+    <div class="mb-3">
+        {{ form.note.label(class="form-label") }}
+        {{ form.note(class="form-control", rows=3) }}
+    </div>
+
+    {{ form.submit(class="btn btn-brand") }}
+    <a href="{{ url_for('admin.suppliers') }}" class="btn btn-outline-secondary">Hủy</a>
+</form>
+</div>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}{% if mode == 'add' %}Thêm nhân sự{% else %}Sửa nhân sự{% endif %}{% endblock %}
+{% block page_title %}{% if mode == 'add' %}Thêm nhân sự{% else %}Sửa: {{ user.email }}{% endif %}{% endblock %}
+{% block content %}
+<div class="admin-panel p-3" style="max-width:600px">
+<form method="post">{{ form.hidden_tag() }}
+  <div class="mb-3">{{ form.full_name.label(class="form-label") }}{{ form.full_name(class="form-control") }}{% for e in form.full_name.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+  {% if mode == 'edit' %}<div class="mb-3"><label class="form-label">Email đăng nhập</label><input class="form-control" value="{{ user.email }}" disabled></div>
+  {% else %}<div class="mb-3">{{ form.email.label(class="form-label") }}{{ form.email(class="form-control") }}
+    {% for e in form.email.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endif %}
+  <div class="mb-3">{{ form.phone.label(class="form-label") }}{{ form.phone(class="form-control") }}{% for e in form.phone.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+  {% if mode == 'add' %}<div class="mb-3">{{ form.role.label(class="form-label") }}{{ form.role(class="form-select") }}</div>
+  {% else %}<div class="mb-3"><label class="form-label">Vai trò</label><input class="form-control" value="{{ user.role_label }}" disabled></div>{% endif %}
+  {% if chain %}<div class="mb-3">{{ form.branch_id.label(class="form-label") }}{{ form.branch_id(class="form-select") }}</div>
+  {% else %}<div class="mb-3"><label class="form-label">Chi nhánh</label><input class="form-control" value="{{ current_user.branch.name }}" disabled></div>{% endif %}
+  <div class="mb-3">{{ form.password.label(class="form-label") }}{{ form.password(class="form-control") }}<div class="form-text">Tối thiểu 8 ký tự, gồm cả chữ và số.</div>{% for e in form.password.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+  <button class="btn btn-brand">Lưu</button> <a class="btn btn-outline-secondary" href="{{ url_for('team.members') }}">Hủy</a>
+</form></div>
+{% endblock %}

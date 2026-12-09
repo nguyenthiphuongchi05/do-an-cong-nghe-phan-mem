@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.env
+instance/
+*.db
+uploads/products/*
+!uploads/products/.gitkeep
+.vscode/
+.idea/
+venv/
+.venv/
+
+backups/*.db
+uploads/system/*
+
+uploads/reviews/*
+!uploads/reviews/.gitkeep

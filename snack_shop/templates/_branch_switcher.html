@@ -1,0 +1,14 @@
+{# Chọn chi nhánh: khách chọn chi nhánh để xem tồn kho / đặt hàng; admin và nhân sự chưa gán chi nhánh có thêm "Tất cả" #}
+{% if branches %}
+{% set free = current_user.is_authenticated and current_user.is_backoffice and not current_user.branch_id %}
+{% if current_user.is_authenticated and current_user.is_backoffice and current_user.branch_id %}
+<span class="badge bg-light text-dark border me-2">🏬 {{ current_branch.name if current_branch else '' }}</span>
+{% elif branches|length > 1 or free %}
+<form method="POST" action="{{ url_for('branch.select_branch') }}" class="d-inline-flex align-items-center me-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <select name="branch_id" class="form-select form-select-sm" style="max-width:190px;" onchange="this.form.submit()" title="Chi nhánh">
+        {% if free %}<option value="0" {% if not current_branch %}selected{% endif %}>Tất cả chi nhánh</option>{% endif %}
+        {% for b in branches %}<option value="{{ b.id }}" {% if current_branch and current_branch.id == b.id %}selected{% endif %}>🏬 {{ b.name }}</option>{% endfor %}
+    </select>
+</form>
+{% endif %}
+{% endif %}

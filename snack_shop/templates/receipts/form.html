@@ -1,0 +1,58 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Lập phiếu nhập{% endblock %}
+{% block page_title %}Lập phiếu nhập hàng{% endblock %}
+{% block content %}
+<div class="admin-panel">
+<form method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row g-3 mb-3">
+        <div class="col-md-4"><label class="form-label">Nhà cung cấp</label>
+            <select name="supplier_id" id="supplierSel" class="form-select" required><option value="">-- Chọn --</option>
+            {% for s in suppliers %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></div>
+        <div class="col-md-4"><label class="form-label">Phân công nhân viên nhập hàng</label>
+            <select name="assigned_to_id" class="form-select"><option value="">-- Chưa phân công --</option>
+            {% for u in staff_list %}<option value="{{ u.id }}">{{ u.full_name }}</option>{% endfor %}</select></div>
+        <div class="col-md-4"><label class="form-label">Ghi chú</label><input name="note" class="form-control" maxlength="500"></div>
+    </div>
+    <table class="table admin-table align-middle" id="lines">
+        <thead><tr><th>Sản phẩm</th><th style="width:110px;">Số lượng</th><th style="width:150px;">Giá nhập (đ)</th><th style="width:170px;">Hạn dùng</th><th style="width:50px;"></th></tr></thead>
+        <tbody></tbody>
+    </table>
+    <div id="supplierHint" class="small text-muted mb-2">Chọn nhà cung cấp trước, danh sách chỉ hiện sản phẩm của nhà cung cấp đó.</div>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="addLine" disabled>+ Thêm dòng</button>
+    <div class="mt-3"><button class="btn btn-brand">Lập phiếu</button> <a href="{{ url_for('receipt.receipts') }}" class="btn btn-outline-secondary">Hủy</a></div>
+</form></div>
+<template id="lineTpl"><tr>
+    <td><select name="product_id" class="form-select form-select-sm">
+        {% for p in products %}<option value="{{ p.id }}" data-supplier="{{ p.supplier_id or '' }}" data-cost="{{ p.cost_price or '' }}">{{ p.name }} (tồn {{ p.stock }})</option>{% endfor %}</select></td>
+    <td><input type="number" name="quantity" min="1" value="10" class="form-control form-control-sm"></td>
+    <td><input type="number" name="import_price" min="0" class="form-control form-control-sm"></td>
+    <td><input type="date" name="expiry_date" class="form-control form-control-sm" required></td>
+    <td><button type="button" class="btn btn-sm btn-outline-danger rm">✕</button></td>
+</tr></template>
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+  const tbody = document.querySelector('#lines tbody'), tpl = document.getElementById('lineTpl');
+  function fillCost(tr){ const o = tr.querySelector('select').selectedOptions[0]; const p = tr.querySelector('[name=import_price]'); if (o && o.dataset.cost && !p.dataset.touched) p.value = o.dataset.cost; }
+  const sup = document.getElementById('supplierSel'), hint = document.getElementById('supplierHint'), addBtn = document.getElementById('addLine');
+  function addLine(){
+    if (!sup.value) return;
+    const frag = tpl.content.cloneNode(true), sel = frag.querySelector('select');
+    Array.from(sel.options).forEach(o => { if (o.dataset.supplier !== sup.value) o.remove(); });  // chỉ giữ sản phẩm của nhà cung cấp đã chọn
+    if (!sel.options.length) { hint.textContent = 'Nhà cung cấp này chưa có sản phẩm nào, hãy gán nhà cung cấp cho sản phẩm trước.'; return; }
+    hint.textContent = 'Chỉ hiện sản phẩm của nhà cung cấp đã chọn.';
+    tbody.appendChild(frag); fillCost(tbody.lastElementChild);
+  }
+  sup.addEventListener('change', () => {  // đổi nhà cung cấp: làm lại các dòng, tránh lẫn hàng của nhà khác
+    tbody.innerHTML = ''; addBtn.disabled = !sup.value;
+    if (sup.value) addLine(); else hint.textContent = 'Chọn nhà cung cấp trước, danh sách chỉ hiện sản phẩm của nhà cung cấp đó.';
+  });
+  document.getElementById('addLine').onclick = addLine;
+  tbody.addEventListener('change', e => { if (e.target.tagName === 'SELECT') fillCost(e.target.closest('tr')); });
+  tbody.addEventListener('input', e => { if (e.target.name === 'import_price') e.target.dataset.touched = 1; });
+  tbody.addEventListener('click', e => { if (e.target.classList.contains('rm')) e.target.closest('tr').remove(); });
+  addBtn.disabled = !sup.value; if (sup.value) addLine();
+})();
+</script>
+{% endblock %}

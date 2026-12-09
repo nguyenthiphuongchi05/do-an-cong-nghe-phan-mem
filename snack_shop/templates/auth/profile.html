@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Thông tin cá nhân{% endblock %}
+{% block content %}
+<div class="container py-4">
+    <h3 class="mb-3">Thông tin cá nhân</h3>
+    <div class="row g-4">
+        <div class="col-md-6">
+            <div class="card p-3">
+                <h5>Hồ sơ</h5>
+                <p class="small text-muted mb-3">Email: {{ current_user.email }} · Vai trò: {{ current_user.role_label }}</p>
+                <form method="POST">
+                    {{ form.hidden_tag() }}
+                    <div class="mb-3">{{ form.full_name.label(class="form-label") }}{{ form.full_name(class="form-control") }}
+                        {% for e in form.full_name.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+                    <div class="mb-3">{{ form.phone.label(class="form-label") }}{{ form.phone(class="form-control") }}
+                        {% for e in form.phone.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+                    <div class="mb-3">{{ form.address.label(class="form-label") }}{{ form.address(class="form-control") }}</div>
+                    {{ form.submit(class="btn btn-brand") }}
+                </form>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card p-3">
+                <h5>Đổi mật khẩu</h5>
+                <form method="POST">
+                    {{ pw_form.hidden_tag() }}
+                    <div class="mb-3">{{ pw_form.current_password.label(class="form-label") }}{{ pw_form.current_password(class="form-control") }}</div>
+                    <div class="mb-3">{{ pw_form.new_password.label(class="form-label") }}{{ pw_form.new_password(class="form-control") }}<div class="form-text">Tối thiểu 8 ký tự, gồm cả chữ và số.</div>
+                        {% for e in pw_form.new_password.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+                    <div class="mb-3">{{ pw_form.confirm_password.label(class="form-label") }}{{ pw_form.confirm_password(class="form-control") }}
+                        {% for e in pw_form.confirm_password.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+                    {{ pw_form.submit(class="btn btn-brand") }}
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

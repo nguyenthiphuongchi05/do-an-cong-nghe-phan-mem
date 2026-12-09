@@ -1,0 +1,44 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Quản trị - Nhà cung cấp{% endblock %}
+{% block page_title %}Quản lý nhà cung cấp{% endblock %}
+
+{% block content %}
+<div class="admin-panel">
+    <div class="admin-panel-header">
+        <h5 class="mb-0">Danh sách nhà cung cấp ({{ suppliers|length }})</h5>
+        <a href="{{ url_for('admin.add_supplier') }}" class="btn btn-brand">+ Thêm nhà cung cấp</a>
+    </div>
+
+    <div class="table-responsive">
+    <table class="table admin-table align-middle mb-0">
+        <thead>
+            <tr><th>Tên nhà cung cấp</th><th>Người liên hệ</th><th>Liên hệ</th><th>Địa chỉ</th><th>Số SP</th><th></th></tr>
+        </thead>
+        <tbody>
+            {% for s in suppliers %}
+            <tr>
+                <td><strong>{{ s.name }}</strong>{% if s.note %}<br><span class="small text-muted">{{ s.note }}</span>{% endif %}</td>
+                <td>{{ s.contact_name or '—' }}</td>
+                <td>
+                    {% if s.phone %}{{ s.phone }}<br>{% endif %}
+                    {% if s.email %}<span class="small text-muted">{{ s.email }}</span>{% endif %}
+                    {% if not s.phone and not s.email %}—{% endif %}
+                </td>
+                <td>{{ s.address or '—' }}</td>
+                <td>{{ s.products|length }}</td>
+                <td>
+                    <a href="{{ url_for('admin.edit_supplier', supplier_id=s.id) }}" class="btn btn-sm btn-outline-secondary">Sửa</a>
+                    <form method="POST" action="{{ url_for('admin.delete_supplier', supplier_id=s.id) }}" class="d-inline"
+                          onsubmit="return confirm('Xóa nhà cung cấp này?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="btn btn-sm btn-outline-danger">Xóa</button>
+                    </form>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="text-muted text-center">Chưa có nhà cung cấp nào.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,51 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Quản trị - Danh mục{% endblock %}
+{% block page_title %}Quản lý danh mục{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+    <div class="col-md-5">
+        <div class="admin-panel">
+            <h5 class="mb-3">Thêm danh mục mới</h5>
+            <form method="POST">
+                {{ form.hidden_tag() }}
+                <div class="mb-3">
+                    {{ form.name.label(class="form-label") }}
+                    {{ form.name(class="form-control") }}
+                </div>
+                <div class="mb-3">
+                    {{ form.icon.label(class="form-label") }}
+                    {{ form.icon(class="form-control", placeholder="🍿") }}
+                </div>
+                {{ form.submit(class="btn btn-brand") }}
+            </form>
+        </div>
+    </div>
+
+    <div class="col-md-7">
+        <div class="admin-panel">
+            <h5 class="mb-3">Danh sách danh mục</h5>
+            <table class="table admin-table mb-0">
+                <thead><tr><th></th><th>Tên</th><th>Số sản phẩm</th><th></th></tr></thead>
+                <tbody>
+                    {% for c in categories %}
+                    <tr>
+                        <td class="fs-4">{{ c.icon }}</td>
+                        <td>{{ c.name }}</td>
+                        <td>{{ c.products|length }}</td>
+                        <td>
+                            <form method="POST" action="{{ url_for('admin.delete_category', category_id=c.id) }}"
+                                  onsubmit="return confirm('Xóa danh mục này?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button class="btn btn-sm btn-outline-danger">Xóa</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" class="text-muted text-center">Chưa có danh mục nào.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

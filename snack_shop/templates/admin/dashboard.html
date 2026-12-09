@@ -1,0 +1,147 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Tổng quan{% endblock %}
+{% block page_title %}Tổng quan — {{ current_user.role_label }}{% endblock %}
+
+{% macro card(icon, value, label, bg='#FFF3F0', href=None) %}
+<div class="col-md-3 col-6">
+{% if href %}<a href="{{ href }}" class="stat-card text-decoration-none text-reset">{% else %}<div class="stat-card">{% endif %}
+    <div class="stat-icon" style="background-color:{{ bg }};">{{ icon }}</div>
+    <div><div class="stat-value">{{ value }}</div><div class="stat-label">{{ label }}</div></div>
+{% if href %}</a>{% else %}</div>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro quick(icon, label, href) %}
+<a href="{{ href }}" class="quick-link"><span class="qi">{{ icon }}</span><span>{{ label }}</span></a>
+{% endmacro %}
+
+{% block content %}
+{% if current_user.is_admin %}
+    {% if stats.maintenance %}<div class="alert alert-warning">⚠️ Hệ thống đang ở <strong>chế độ bảo trì</strong> — khách hàng chưa truy cập được. <a href="{{ url_for('system.maintenance') }}">Quản lý</a></div>{% endif %}
+    <div class="row g-3 mb-4">
+        {{ card('👥', stats.total_users, 'Tổng tài khoản', '#F0F4FF', url_for('system.users')) }}
+        {{ card('🧑‍💼', stats.backoffice_users, 'Admin / Quản lý / Nhân viên', '#FFF8E1', url_for('system.users')) }}
+        {{ card('🔒', stats.locked_users, 'Tài khoản đang bị khóa', '#FFF3E0', url_for('system.users')) }}
+        {{ card('🐞', stats.errors_24h, 'Lỗi hệ thống 24 giờ qua', '#FFEBEE', url_for('system.logs', level='error')) }}
+    </div>
+    <h6 class="text-muted text-uppercase small fw-bold mb-2">Thao tác nhanh</h6>
+    <div class="quick-grid mb-4">
+        {{ quick('👥', 'Quản lý tài khoản', url_for('system.users')) }}
+        {{ quick('⚙️', 'Cấu hình cửa hàng', url_for('system.config')) }}
+        {{ quick('💾', 'Sao lưu dữ liệu', url_for('system.backups')) }}
+        {{ quick('📜', 'Nhật ký hoạt động', url_for('system.logs')) }}
+        {{ quick('🛠️', 'Bảo trì & kiểm tra lỗi', url_for('system.maintenance')) }}
+    </div>
+    <div class="admin-panel mb-4">
+        <h5 class="mb-2">Sao lưu gần nhất</h5>
+        {% if stats.last_backup %}<p class="mb-0">{{ stats.last_backup|vn_dt('%d/%m/%Y %H:%M') }} — <a href="{{ url_for('system.backups') }}">Quản lý sao lưu</a></p>
+        {% else %}<p class="mb-0 text-danger">Chưa có bản sao lưu nào. <a href="{{ url_for('system.backups') }}">Sao lưu ngay</a></p>{% endif %}
+    </div>
+    <div class="admin-panel">
+        <h5 class="mb-3">Hoạt động gần đây</h5>
+        <table class="table admin-table mb-0">
+            <thead><tr><th>Thời gian</th><th>Người dùng</th><th>Nội dung</th></tr></thead>
+            <tbody>
+            {% for l in recent_logs %}
+                <tr><td class="text-nowrap">{{ l.created_at|vn_dt('%d/%m %H:%M') }}</td><td>{{ l.user_email or '—' }}</td>
+                    <td><span class="badge {{ l.level_class }}">{{ l.level_label }}</span> {{ l.description }}</td></tr>
+            {% else %}<tr><td colspan="3" class="text-muted text-center">Chưa có nhật ký.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+        <a href="{{ url_for('system.logs') }}" class="small">Xem toàn bộ nhật ký →</a>
+    </div>
+{% else %}
+    <div class="row g-3 mb-4">
+        {{ card('⏳', stats.pending_orders, 'Đơn chờ xác nhận', '#FFF3E0', url_for('admin.orders', status='pending')) }}
+        {{ card('🔁', stats.pending_requests, 'Yêu cầu đổi/hủy chờ xử lý', '#FFEBEE', url_for('admin.orders', requests=1)) }}
+        {{ card('🚚', stats.shipping_orders, 'Đơn đang giao', '#F0F4FF', url_for('admin.orders', status='shipping')) }}
+        {{ card('📉', stats.low_stock, 'Sản phẩm sắp hết / hết hàng', '#FFF8E1', url_for('receipt.inventory', filter='low')) }}
+    </div>
+
+    <h6 class="text-muted text-uppercase small fw-bold mb-2">Thao tác nhanh</h6>
+    <div class="quick-grid mb-4">
+        {% if current_user.has_permission('sale.create') %}{{ quick('🧾', 'Bán tại quầy', url_for('admin.counter_sale')) }}{% endif %}
+        {% if current_user.has_permission('order.process') %}{{ quick('📦', 'Xử lý đơn hàng', url_for('admin.orders')) }}{% else %}{{ quick('📦', 'Xem đơn hàng', url_for('admin.orders')) }}{% endif %}
+        {{ quick('📋', 'Xem tồn kho', url_for('receipt.inventory')) }}
+        {{ quick('🚚', 'Phiếu nhập hàng', url_for('receipt.receipts')) }}
+        {% if current_user.has_permission('stock.adjust') %}{{ quick('🧮', 'Lập phiếu điều chỉnh kho', url_for('adjust.create_adjustment')) }}{% endif %}
+        {% if current_user.has_permission('stock.adjust.approve') %}{{ quick('✅', 'Duyệt điều chỉnh kho', url_for('adjust.adjustments', status='pending')) }}{% endif %}
+        {% if current_user.has_permission('product.manage') %}{{ quick('➕', 'Thêm sản phẩm', url_for('admin.add_product')) }}{% endif %}
+        {% if current_user.has_permission('report.view') %}{{ quick('📈', 'Doanh thu & lợi nhuận', url_for('report.stats')) }}{% endif %}
+        {% if current_user.has_permission('staff.manage') %}{{ quick('🧑‍🤝‍🧑', 'Quản lý nhân sự', url_for('team.members')) }}{% endif %}
+    </div>
+
+    {% if current_user.is_any_manager %}
+    <div class="row g-3 mb-4">
+        {{ card('💰', stats.revenue_today | vnd, 'Doanh thu hôm nay', '#E8F5E9') }}
+        {{ card('📈', stats.revenue_month | vnd, 'Doanh thu tháng này', '#E8F5E9', url_for('report.stats')) }}
+        {{ card('🧾', stats.total_orders, 'Tổng đơn hàng', '#FFF8E1') }}
+        {{ card('🚚', stats.pending_receipts, 'Phiếu nhập chờ nhập kho', '#F0F4FF', url_for('receipt.receipts', status='pending')) }}
+        {{ card('🧮', stats.pending_adjustments, 'Phiếu điều chỉnh kho chờ bạn duyệt', '#FFF3E0', url_for('adjust.adjustments', status='pending')) }}
+    </div>
+    {% if branch_revenue %}
+    <div class="admin-panel mb-4">
+        <h5 class="mb-3">🏬 Doanh thu tháng này theo chi nhánh</h5>
+        <table class="table admin-table mb-0"><thead><tr><th>Chi nhánh</th><th class="text-end">Số đơn</th><th class="text-end">Doanh thu</th></tr></thead><tbody>
+        {% for code, name, revenue, n in branch_revenue %}<tr><td>{{ code }} - {{ name }}</td><td class="text-end">{{ n }}</td><td class="text-end">{{ revenue | vnd }}</td></tr>{% endfor %}
+        </tbody></table>
+    </div>
+    {% endif %}
+    <div class="admin-panel mb-4">
+        <div class="admin-panel-header"><h5 class="mb-0">Doanh thu 7 ngày gần nhất</h5><a href="{{ url_for('report.stats') }}" class="small">Xem chi tiết →</a></div>
+        <div class="chart-box sm"><canvas id="weekChart"></canvas></div>
+    </div>
+    {% if near_expiry %}
+    <div class="admin-panel mb-4">
+        <h5 class="mb-3">⏰ Hàng gần hết hạn (30 ngày tới)</h5>
+        <table class="table admin-table mb-0"><thead><tr><th>Sản phẩm</th><th>Hạn dùng</th><th>Còn lại trong lô</th></tr></thead><tbody>
+        {% for l in near_expiry %}<tr><td>{{ l.product.name }}</td><td>{{ l.expiry_date|vn_dt('%d/%m/%Y') }}</td><td>{{ l.remaining_quantity if l.remaining_quantity is not none else l.product.stock }}</td></tr>{% endfor %}
+        </tbody></table>
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="row g-3 mb-4">
+        {{ card('✅', stats.my_handled_today, 'Đơn bạn đã xử lý hôm nay', '#E8F5E9') }}
+    </div>
+    <div class="admin-panel mb-4">
+        <h5 class="mb-3">🚚 Phiếu nhập được phân công cho bạn</h5>
+        {% for r in my_receipts %}
+            <div><a href="{{ url_for('receipt.receipt_detail', code=r.code) }}">{{ r.code }}</a> — {{ r.supplier.name }} ({{ r.items|length }} mặt hàng)</div>
+        {% else %}<p class="text-muted mb-0">Hiện không có phiếu nào chờ bạn ghi nhận.</p>{% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="admin-panel">
+        <h5 class="mb-3">Đơn hàng gần đây</h5>
+        <div class="table-responsive">
+        <table class="table admin-table mb-0">
+            <thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Tổng tiền</th><th>Trạng thái</th></tr></thead>
+            <tbody>
+            {% for o in recent_orders %}
+                <tr><td><a href="{{ url_for('admin.order_detail', order_code=o.code) }}">{{ o.code }}</a></td><td>{{ o.receiver_name }}</td>
+                    <td>{{ o.total_amount | vnd }}</td><td><span class="badge {{ order_status_class(o.status) }}">{{ order_status_label(o.status) }}</span></td></tr>
+            {% else %}<tr><td colspan="4" class="text-muted text-center">Chưa có đơn hàng nào.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if current_user.is_manager and chart_labels %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+const wl = {{ chart_labels | tojson }};
+new Chart(document.getElementById('weekChart'), {
+    type: 'bar',
+    data: { labels: wl.map(d => d.slice(8, 10) + '/' + d.slice(5, 7)),
+        datasets: [{ data: {{ chart_values | tojson }}, backgroundColor: '#FF8A1F', hoverBackgroundColor: '#E04A2B', borderRadius: 6, maxBarThickness: 44 }] },
+    options: { responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ' + new Intl.NumberFormat('vi-VN').format(c.parsed.y) + 'đ' } } },
+        scales: { x: { grid: { display: false }, ticks: { color: '#64748B' } },
+                  y: { beginAtZero: true, grid: { color: '#EEF2F6' }, border: { display: false }, ticks: { color: '#64748B', callback: v => v >= 1e3 ? v / 1e3 + 'k' : v } } } }
+});
+</script>
+{% endif %}
+{% endblock %}

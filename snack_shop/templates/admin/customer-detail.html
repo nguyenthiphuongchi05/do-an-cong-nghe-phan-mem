@@ -1,0 +1,20 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}{{ customer.full_name }}{% endblock %}
+{% block page_title %}Khách hàng: {{ customer.full_name }}{% endblock %}
+{% block content %}
+<a href="{{ url_for('admin.customers') }}" class="small d-inline-block mb-2">&larr; Danh sách khách hàng</a>
+<div class="row g-3">
+<div class="col-md-4"><div class="admin-panel">
+    <p class="mb-1"><strong>Email:</strong> {{ customer.email }}</p>
+    <p class="mb-1"><strong>SĐT:</strong> {{ customer.phone or '—' }}</p>
+    <p class="mb-1"><strong>Địa chỉ:</strong> {{ customer.address or '—' }}</p>
+    <p class="mb-1"><strong>Tham gia:</strong> {{ customer.created_at|vn_dt('%d/%m/%Y') }}</p>
+    <p class="mb-0"><strong>Tổng đã mua:</strong> {{ spent | vnd }} ({{ orders|length }} đơn)</p>
+</div></div>
+<div class="col-md-8"><div class="admin-panel"><h5>Lịch sử đơn hàng</h5>
+<table class="table admin-table mb-0"><thead><tr><th>Mã đơn</th><th>Ngày</th><th>Tổng</th><th>Trạng thái</th></tr></thead><tbody>
+{% for o in orders %}<tr><td><a href="{{ url_for('admin.order_detail', order_code=o.code) }}">{{ o.code }}</a></td><td>{{ o.created_at|vn_dt('%d/%m/%Y') }}</td><td>{{ o.total_amount | vnd }}</td><td><span class="badge {{ order_status_class(o.status) }}">{{ order_status_label(o.status) }}</span></td></tr>
+{% else %}<tr><td colspan="4" class="text-muted text-center">Chưa có đơn hàng.</td></tr>{% endfor %}
+</tbody></table></div></div>
+</div>
+{% endblock %}

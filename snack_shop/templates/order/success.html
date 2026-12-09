@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Đặt hàng thành công{% endblock %}
+
+{% block content %}
+<div class="container">
+<div class="text-center py-5">
+    <h1 class="text-success">✓ Đặt hàng thành công!</h1>
+    <p class="fs-5">Mã đơn hàng của bạn: <strong>{{ order.code }}</strong></p>
+    {% if order.voucher_code_list %}
+    <p>Tạm tính: {{ order.subtotal_amount | vnd }} &nbsp;|&nbsp; Giảm giá ({{ order.voucher_code_list | join(', ') }}): -{{ order.discount_amount | vnd }}</p>
+    {% endif %}
+    {% if order.payment_method == 'bank_transfer' %}
+    <div class="d-flex justify-content-center my-3">{% include "partials/_payos_payment.html" %}</div>
+    {% endif %}
+    <p>Tổng tiền: <strong style="color:#B71C1C;">{{ order.total_amount | vnd }}</strong></p>
+    <a href="{{ url_for('order.history') }}" class="btn btn-brand mt-3">Xem đơn hàng của tôi</a>
+    <a href="{{ url_for('product.list_products') }}" class="btn btn-outline-brand mt-3">Tiếp tục mua sắm</a>
+</div>
+</div>
+{% endblock %}

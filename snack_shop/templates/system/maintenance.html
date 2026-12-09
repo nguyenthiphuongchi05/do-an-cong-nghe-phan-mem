@@ -1,0 +1,34 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Bảo trì hệ thống{% endblock %}
+{% block page_title %}Kiểm tra lỗi & bảo trì hệ thống{% endblock %}
+{% block content %}
+<div class="row g-3">
+<div class="col-lg-7">
+    <div class="admin-panel mb-3"><h5 class="mb-3">Kiểm tra sức khỏe hệ thống</h5>
+    <table class="table admin-table mb-0"><tbody>
+    {% for name, ok, detail in checks %}<tr><td style="width:36px;">{{ '✅' if ok else '⚠️' }}</td><td class="fw-semibold">{{ name }}</td><td class="{{ '' if ok else 'text-danger' }}">{{ detail }}</td></tr>{% endfor %}
+    </tbody></table></div>
+    <div class="admin-panel"><h5 class="mb-3">Lỗi & cảnh báo gần đây</h5>
+    <table class="table admin-table mb-0"><tbody>
+    {% for l in recent_errors %}<tr><td class="small text-nowrap">{{ l.created_at|vn_dt('%d/%m %H:%M') }}</td><td><span class="badge {{ l.level_class }}">{{ l.level_label }}</span></td><td class="small">{{ l.description }}</td></tr>
+    {% else %}<tr><td class="text-muted">Không có lỗi hay cảnh báo nào.</td></tr>{% endfor %}
+    </tbody></table></div>
+</div>
+<div class="col-lg-5">
+    <div class="admin-panel mb-3"><h5>Chế độ bảo trì</h5>
+    <p class="small text-muted">Khi bật, khách hàng thấy trang "đang bảo trì"; admin/quản lý/nhân viên vẫn đăng nhập và làm việc bình thường.</p>
+    <form method="POST" action="{{ url_for('system.toggle_maintenance') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <textarea name="message" rows="2" class="form-control mb-2" maxlength="300">{{ settings.maintenance_message }}</textarea>
+        {% if settings.maintenance_mode == '1' %}<button class="btn btn-success">Tắt chế độ bảo trì</button> <span class="badge bg-warning text-dark">Đang bật</span>
+        {% else %}<button class="btn btn-warning" onclick="return confirm('Bật chế độ bảo trì? Khách hàng sẽ không truy cập được.')">Bật chế độ bảo trì</button>{% endif %}
+    </form></div>
+    <div class="admin-panel mb-3"><h5>Số liệu</h5>
+    <ul class="list-unstyled mb-0 small">
+        <li>Tài khoản: {{ counts.users }}</li><li>Sản phẩm: {{ counts.products }}</li><li>Đơn hàng: {{ counts.orders }}</li><li>Phiếu nhập: {{ counts.receipts }}</li>
+        <li>Dòng nhật ký: {{ counts.logs }}</li><li>Lỗi 24 giờ qua: {{ counts.errors_24h }}</li></ul></div>
+    <div class="admin-panel"><h5>Dọn nhật ký cũ</h5>
+    <form method="POST" action="{{ url_for('system.purge_logs') }}" class="d-flex gap-2" onsubmit="return confirm('Xóa nhật ký cũ?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="number" name="days" value="90" min="7" class="form-control form-control-sm" style="width:90px;"><span class="align-self-center small">ngày trở lên</span>
+        <button class="btn btn-sm btn-outline-danger">Dọn dẹp</button></form></div>
+</div></div>
+{% endblock %}

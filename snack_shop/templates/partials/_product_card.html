@@ -1,0 +1,42 @@
+<div class="product-card h-100">
+    <div class="product-img-wrap">
+        <a href="{{ url_for('product.detail', slug=p.slug) }}">
+            <img src="{{ p.image_url }}" alt="{{ p.name }}" loading="lazy">
+        </a>
+        {% if p.is_on_sale %}<span class="sale-tag">Sale</span>{% endif %}
+        {% if p.is_out_of_stock %}
+        <span class="out-of-stock-tag">Hết hàng</span>
+        {% elif p.is_low_stock %}
+        <span class="low-stock-tag">Sắp hết hàng</span>
+        {% endif %}
+        {% if current_user.is_authenticated %}
+        <form method="POST" action="{{ url_for('wishlist.toggle', product_id=p.id) }}" class="wishlist-btn-wrap"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="wishlist-btn {% if p.id in wishlist_ids %}active{% endif %}" aria-label="Yêu thích">
+                {% if p.id in wishlist_ids %}❤️{% else %}🤍{% endif %}
+            </button>
+        </form>
+        {% endif %}
+    </div>
+    <div class="product-body">
+        <a href="{{ url_for('product.detail', slug=p.slug) }}" class="product-name">{{ p.name }}</a>
+        {% if p.average_rating %}
+        <p class="small mb-0" style="color:#F59E0B;">★ {{ p.average_rating }} <span class="text-muted">({{ p.review_count }})</span></p>
+        {% endif %}
+        <div class="product-price">
+            <span class="price-final">{{ p.final_price | vnd }}</span>
+            {% if p.is_on_sale %}<span class="price-old">{{ p.price | vnd }}</span>{% endif %}
+        </div>
+        {% if p.is_low_stock and not p.is_out_of_stock %}
+        <p class="low-stock-text mb-0">Chỉ còn {{ p.stock }} sản phẩm</p>
+        {% endif %}
+        {% if p.is_out_of_stock %}
+        <button class="btn btn-secondary w-100 btn-sm mt-auto" disabled>Hết hàng</button>
+        {% elif current_user.is_authenticated %}
+        <form method="POST" action="{{ url_for('cart.add_to_cart', product_id=p.id) }}" class="js-add-to-cart-form mt-auto"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-brand w-100 btn-sm">🛒 Thêm vào giỏ</button>
+        </form>
+        {% else %}
+        <a href="{{ url_for('auth.login') }}" class="btn btn-brand w-100 btn-sm mt-auto">🛒 Thêm vào giỏ</a>
+        {% endif %}
+    </div>
+</div>

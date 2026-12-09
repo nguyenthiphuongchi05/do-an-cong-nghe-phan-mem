@@ -1,0 +1,17 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}{{ 'Tạo' if mode == 'add' else 'Sửa' }} tài khoản{% endblock %}
+{% block page_title %}{{ 'Tạo tài khoản mới' if mode == 'add' else 'Sửa tài khoản & phân quyền' }}{% endblock %}
+{% block content %}
+<div class="admin-panel"><form method="POST" class="col-md-6">
+    {{ form.hidden_tag() }}
+    {% for f in [form.full_name, form.email, form.phone] %}
+    <div class="mb-3">{{ f.label(class="form-label") }}{{ f(class="form-control") }}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+    {% endfor %}
+    <div class="mb-3">{{ form.role.label(class="form-label") }}{{ form.role(class="form-select") }}
+        {% if mode == 'edit' and user.id == current_user.id %}<div class="small text-muted">Bạn không thể tự đổi vai trò của chính mình.</div>{% endif %}</div>
+    <div class="mb-3">{{ form.branch_id.label(class="form-label") }}{{ form.branch_id(class="form-select") }}
+        <div class="small text-muted">Quản lý / nhân viên được gán chi nhánh chỉ thấy và xử lý dữ liệu của chi nhánh đó.</div></div>
+    <div class="mb-3">{{ form.password.label(class="form-label") }}{{ form.password(class="form-control") }}<div class="form-text">Tối thiểu 8 ký tự, gồm cả chữ và số.</div>{% for e in form.password.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+    {{ form.submit(class="btn btn-brand") }} <a href="{{ url_for('system.users') }}" class="btn btn-outline-secondary">Hủy</a>
+</form></div>
+{% endblock %}

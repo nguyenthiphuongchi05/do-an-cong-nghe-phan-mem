@@ -1,0 +1,19 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Lập phiếu điều chỉnh{% endblock %}
+{% block page_title %}Lập phiếu điều chỉnh kho · {{ branch.name }}{% endblock %}
+{% block content %}
+<div class="admin-panel p-3" style="max-width:600px">
+<p class="text-muted small">Nhập số lượng <b>thực tế đếm được</b>. Hệ thống tự tính chênh lệch so với tồn trên hệ thống. Tồn kho chỉ thay đổi sau khi phiếu được duyệt.</p>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="mb-3"><label class="form-label">Sản phẩm</label>
+    <select name="product_id" class="form-select" required>
+      {% for p in products %}<option value="{{ p.id }}">{{ p.name }} — tồn hệ thống {{ stock_of(p) }}</option>{% endfor %}
+    </select></div>
+  <div class="mb-3"><label class="form-label">Số lượng thực tế</label><input type="number" name="actual_qty" min="0" class="form-control" required></div>
+  <div class="mb-3"><label class="form-label">Lý do</label>
+    <select name="reason" class="form-select" required>{% for k, v in reasons.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+  <div class="mb-3"><label class="form-label">Ghi chú (bắt buộc nếu chọn lý do khác)</label><input name="note" maxlength="255" class="form-control"></div>
+  <button class="btn btn-brand">Gửi phiếu chờ duyệt</button>
+  <a class="btn btn-outline-secondary" href="{{ url_for('adjust.adjustments') }}">Hủy</a>
+</form></div>
+{% endblock %}

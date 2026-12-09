@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}{{ product.name }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+<div class="row">
+    <div class="col-md-5">
+        <img src="{{ product.image_url }}" class="img-fluid rounded" alt="{{ product.name }}">
+    </div>
+    <div class="col-md-7">
+        <div class="d-flex justify-content-between align-items-start">
+            <h2>{{ product.name }}</h2>
+            {% if current_user.is_authenticated %}
+            <form method="POST" action="{{ url_for('wishlist.toggle', product_id=product.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="wishlist-btn static {% if is_wishlisted %}active{% endif %}">
+                    {% if is_wishlisted %}❤️{% else %}🤍{% endif %}
+                </button>
+            </form>
+            {% endif %}
+        </div>
+        <p class="text-muted">Danh mục: {{ product.category.icon }} {{ product.category.name }}</p>
+        {% if product.average_rating %}
+        <p class="text-warning mb-2">⭐ {{ product.average_rating }} / 5 ({{ product.review_count }} đánh giá)</p>
+        {% endif %}
+        <h3 style="color:#B71C1C;">
+            {{ product.final_price | vnd }}
+            {% if product.is_on_sale %}
+            <small class="text-muted text-decoration-line-through fs-5">{{ product.price | vnd }}</small>
+            {% endif %}
+        </h3>
+        <p>{{ product.description or "Chưa có mô tả cho sản phẩm này." }}</p>
+
+        {% if product.is_out_of_stock %}
+        <p class="text-danger fw-bold">Hết hàng</p>
+        {% else %}
+            {% set ex = product.expired_stock() %}
+            {% set avail = product.stock - ex %}
+            {% if ex > 0 %}
+            <p class="small fw-bold" style="color:#B71C1C;">Có {{ ex }} sản phẩm đã quá hạn dùng, không được bán.</p>
+            {% endif %}
+            {% if product.is_low_stock %}
+            <p class="low-stock-text">⚠️ Sắp hết hàng - chỉ còn {{ avail }} sản phẩm!</p>
+            {% else %}
+            <p class="text-success">Còn {{ avail }} sản phẩm trong kho</p>
+            {% endif %}
+        {% if current_user.is_authenticated %}
+        <form method="POST" action="{{ url_for('cart.add_to_cart', product_id=product.id) }}" class="js-add-to-cart-form d-flex gap-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="number" name="quantity" value="1" min="1" max="{{ avail }}" class="form-control" style="max-width:100px;">
+            <button type="submit" class="btn btn-brand">Thêm vào giỏ hàng</button>
+        </form>
+        {% else %}
+        <a href="{{ url_for('auth.login') }}" class="btn btn-brand">Đăng nhập để mua hàng</a>
+        {% endif %}
+        {% endif %}
+    </div>
+</div>
+
+<div class="row mt-5">
+    <div class="col-md-8">
+        <h4 id="review">Đánh giá sản phẩm ({{ product.review_count }})</h4>
+
+        {% if current_user.is_authenticated %}
+            {% if can_review %}
+            <form method="POST" action="{{ url_for('product.add_review', slug=product.slug) }}" enctype="multipart/form-data" class="mb-4 p-3" style="background:#FFFDF3;border-radius:10px;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label class="form-label fw-bold">{{ 'Cập nhật đánh giá của bạn' if user_review else 'Viết đánh giá của bạn' }}</label>
+                <div class="mb-2">
+                    <select name="rating" class="form-select" style="max-width:150px;" required>
+                        {% for i in range(5, 0, -1) %}
+                        <option value="{{ i }}" {% if user_review and user_review.rating == i %}selected{% endif %}>{{ '⭐' * i }} ({{ i }} sao)</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <textarea name="comment" class="form-control mb-2" rows="3" maxlength="1000" placeholder="Chia sẻ cảm nhận của bạn về sản phẩm (tùy chọn)...">{{ user_review.comment if user_review else '' }}</textarea>
+                {% if user_review and user_review.media %}
+                <div class="mb-2 small">Ảnh / video đã đăng (tích để xóa):
+                    <div class="d-flex flex-wrap gap-2 mt-1">
+                    {% for m in user_review.media %}
+                        <label class="text-center" style="width:84px;">
+                            {% if m.kind == 'image' %}<img src="{{ url_for('uploaded_review_file', filename=m.filename) }}" alt="" style="width:84px;height:84px;object-fit:cover;border-radius:6px;">
+                            {% else %}<div class="d-flex align-items-center justify-content-center bg-dark text-white" style="width:84px;height:84px;border-radius:6px;">▶ Video</div>{% endif %}
+                            <input type="checkbox" name="remove_media" value="{{ m.id }}"> Xóa
+                        </label>
+                    {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+                <div class="row g-2 mb-2">
+                    <div class="col-md-7"><label class="form-label small mb-0">📷 Ảnh (tối đa 5 ảnh, mỗi ảnh ≤ 5MB; jpg, png, webp)</label>
+                        <input type="file" name="images" accept="image/jpeg,image/png,image/webp" multiple class="form-control form-control-sm"></div>
+                    <div class="col-md-5"><label class="form-label small mb-0">🎬 Video (1 video ≤ 30MB; mp4, webm)</label>
+                        <input type="file" name="video" accept="video/mp4,video/webm" class="form-control form-control-sm"></div>
+                </div>
+                <button type="submit" class="btn btn-brand btn-sm">Gửi đánh giá</button>
+            </form>
+            {% else %}
+            <p class="text-muted small">Bạn có thể đánh giá sau khi nhận được sản phẩm này (đơn hàng hoàn thành).</p>
+            {% endif %}
+        {% else %}
+        <p class="text-muted small"><a href="{{ url_for('auth.login') }}">Đăng nhập</a> để viết đánh giá.</p>
+        {% endif %}
+
+        {% if reviews %}
+        <ul class="list-unstyled">
+            {% for r in reviews %}
+            <li class="border-bottom pb-3 mb-3">
+                <div class="d-flex justify-content-between">
+                    <strong>{{ r.user.full_name }}</strong>
+                    <span class="text-muted small">{{ r.created_at|vn_dt('%d/%m/%Y') }}</span>
+                </div>
+                <div class="text-warning">{{ '⭐' * r.rating }}</div>
+                {% if r.comment %}<p class="mb-0 mt-1">{{ r.comment }}</p>{% endif %}
+                {% if r.media %}
+                <div class="d-flex flex-wrap gap-2 mt-2">
+                    {% for m in r.media %}
+                        {% if m.kind == 'image' %}
+                        <a href="{{ url_for('uploaded_review_file', filename=m.filename) }}" target="_blank" rel="noopener"><img src="{{ url_for('uploaded_review_file', filename=m.filename) }}" alt="Ảnh đánh giá" loading="lazy" style="width:96px;height:96px;object-fit:cover;border-radius:8px;"></a>
+                        {% else %}
+                        <video src="{{ url_for('uploaded_review_file', filename=m.filename) }}" controls preload="metadata" style="max-width:260px;max-height:200px;border-radius:8px;background:#000;"></video>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+                {% endif %}
+                {% if r.reply_text %}
+                <div class="mt-2 p-2 ps-3 small" style="background:#F6F8FA;border-left:3px solid #E8A200;border-radius:6px;">
+                    <div class="fw-bold">Phản hồi từ cửa hàng{% if r.reply_by %} · {{ r.reply_by.full_name }}{% endif %}
+                        {% if r.reply_at %}<span class="text-muted fw-normal ms-1">{{ r.reply_at|vn_dt('%d/%m/%Y') }}</span>{% endif %}</div>
+                    <div>{{ r.reply_text }}</div>
+                </div>
+                {% endif %}
+                {% if current_user.is_authenticated and (current_user.has_permission('order.process') or current_user.has_permission('product.manage')) %}
+                <details class="mt-2"><summary class="small text-primary" style="cursor:pointer">{{ 'Sửa phản hồi' if r.reply_text else 'Trả lời đánh giá' }}</summary>
+                    <form method="POST" action="{{ url_for('product.reply_review', review_id=r.id) }}" class="mt-1"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <textarea name="reply" class="form-control form-control-sm mb-1" rows="2" maxlength="1000" placeholder="Nội dung phản hồi (để trống rồi gửi = gỡ phản hồi)">{{ r.reply_text or '' }}</textarea>
+                        <button class="btn btn-sm btn-brand">Đăng phản hồi</button></form>
+                </details>
+                <form method="POST" action="{{ url_for('product.delete_review', review_id=r.id) }}" class="mt-1" onsubmit="return confirm('Gỡ đánh giá này?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-link btn-sm text-danger p-0">Gỡ đánh giá</button></form>
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="text-muted">Chưa có đánh giá nào cho sản phẩm này.</p>
+        {% endif %}
+    </div>
+</div>
+
+{% if related_products %}
+<h4 class="mt-5">Sản phẩm liên quan</h4>
+<div class="row g-4">
+    {% for p in related_products %}
+    <div class="col-6 col-md-3">
+        <div class="product-card h-100">
+            <div class="product-img-wrap">
+                <a href="{{ url_for('product.detail', slug=p.slug) }}">
+                    <img src="{{ p.image_url }}" alt="{{ p.name }}">
+                </a>
+                {% if p.is_out_of_stock %}
+                <span class="out-of-stock-tag">Hết hàng</span>
+                {% elif p.is_low_stock %}
+                <span class="low-stock-tag">Sắp hết hàng</span>
+                {% endif %}
+            </div>
+            <div class="product-body">
+                <a href="{{ url_for('product.detail', slug=p.slug) }}" class="product-name">{{ p.name }}</a>
+                <p class="price-final mb-0">{{ p.final_price | vnd }}</p>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+</div>
+{% endblock %}

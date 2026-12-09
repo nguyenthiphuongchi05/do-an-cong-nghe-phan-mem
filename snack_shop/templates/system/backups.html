@@ -1,0 +1,26 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Sao lưu / khôi phục{% endblock %}
+{% block page_title %}Sao lưu & khôi phục dữ liệu{% endblock %}
+{% block content %}
+{% if not sqlite %}
+<div class="alert alert-info">CSDL hiện tại không phải SQLite nên giao diện không sao lưu trực tiếp được. Hãy dùng công cụ sao lưu của hệ quản trị CSDL đang dùng (xem README).</div>
+{% else %}
+<div class="admin-panel">
+<div class="admin-panel-header"><h5 class="mb-0">Các bản sao lưu ({{ backups|length }})</h5>
+    <form method="POST" action="{{ url_for('system.create_backup') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-brand">💾 Sao lưu ngay</button></form></div>
+<div class="table-responsive"><table class="table admin-table align-middle mb-0">
+<thead><tr><th>Tên file</th><th>Thời gian</th><th>Dung lượng</th><th>Thao tác</th></tr></thead><tbody>
+{% for b in backups %}<tr><td>{{ b.name }}</td><td>{{ b.created|vn_dt('%d/%m/%Y %H:%M:%S') }}</td><td>{{ (b.size / 1024) | round(0) | int }} KB</td>
+<td><div class="d-flex flex-wrap gap-1">
+<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('system.download_backup', name=b.name) }}">Tải về</a>
+<details class="status-more"><summary class="btn btn-sm btn-outline-warning">Khôi phục</summary>
+<form method="POST" action="{{ url_for('system.restore_backup') }}" class="mt-2" style="min-width:240px;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="name" value="{{ b.name }}">
+<div class="small text-danger mb-1">Ghi đè toàn bộ dữ liệu hiện tại. Gõ <strong>KHOI PHUC</strong> để xác nhận (hệ thống tự sao lưu trước khi khôi phục).</div>
+<div class="d-flex gap-1"><input name="confirm" class="form-control form-control-sm" autocomplete="off"><button class="btn btn-sm btn-warning">OK</button></div></form></details>
+<form method="POST" action="{{ url_for('system.delete_backup', name=b.name) }}" onsubmit="return confirm('Xóa bản sao lưu này?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger">Xóa</button></form>
+</div></td></tr>
+{% else %}<tr><td colspan="4" class="text-muted text-center">Chưa có bản sao lưu nào.</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endif %}
+{% endblock %}

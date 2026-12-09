@@ -1,0 +1,16 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Chi nhánh{% endblock %}
+{% block page_title %}Quản lý chi nhánh{% endblock %}
+{% block content %}
+<div class="admin-panel">
+<div class="admin-panel-header"><div class="text-muted small">Mỗi chi nhánh có tồn kho, đơn hàng, phiếu nhập và nhân sự riêng.</div>
+    <a href="{{ url_for('branch.add_branch') }}" class="btn btn-brand">+ Thêm chi nhánh</a></div>
+<div class="table-responsive"><table class="table admin-table align-middle mb-0">
+<thead><tr><th>Mã</th><th>Tên</th><th>Địa chỉ</th><th>Điện thoại</th><th class="text-end">Nhân sự</th><th class="text-end">Đơn hàng</th><th class="text-end">Phiếu nhập</th><th class="text-end">Tổng tồn</th><th>Trạng thái</th><th></th></tr></thead><tbody>
+{% for r in rows %}<tr>
+<td><b>{{ r.b.code }}</b></td><td>{{ r.b.name }}</td><td class="small">{{ r.b.address or '' }}</td><td>{{ r.b.phone or '' }}</td>
+<td class="text-end">{{ r.users }}</td><td class="text-end">{{ r.orders }}</td><td class="text-end">{{ r.receipts }}</td><td class="text-end">{{ r.units }}</td>
+<td>{% if r.b.is_active %}<span class="badge bg-success">Hoạt động</span>{% else %}<span class="badge bg-secondary">Tạm ngưng</span>{% endif %}</td>
+<td><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('branch.edit_branch', branch_id=r.b.id) }}">Sửa</a></td></tr>
+{% endfor %}</tbody></table></div></div>
+{% endblock %}

@@ -1,0 +1,56 @@
+{# Dòng thời gian theo dõi đơn (kiểu Shopee). Cần biến: order. #}
+{% if order.channel != 'counter' %}
+{% set steps = [('pending','Đã đặt hàng'),('confirmed','Đã xác nhận'),('shipping','Đang giao hàng'),('completed','Đã giao hàng')] %}
+{% set keys = ['pending','confirmed','shipping','completed'] %}
+{% set cur = keys.index(order.status) if order.status in keys else -1 %}
+{% set eta = expected_delivery_date(order) %}
+<div class="card card-body mt-3 mb-3" id="order-timeline">
+    {% if order.status == 'cancelled' %}
+    <h5 class="text-danger mb-2">Đơn hàng đã bị hủy</h5>
+    {% else %}
+    <h5 class="mb-3" style="color:#0f8a6d;">
+        {% if order.status == 'completed' %}Đã giao hàng thành công
+        {% elif eta %}Ngày giao hàng dự kiến: {{ eta|vn_dt('%d/%m/%Y') }}
+        {% elif order.status == 'pending' %}Đơn hàng đang chờ cửa hàng xác nhận
+        {% elif order.status == 'confirmed' %}Cửa hàng đang chuẩn bị hàng cho bạn
+        {% else %}Đơn hàng đang được giao đến bạn{% endif %}
+    </h5>
+    <div class="tl-steps d-flex align-items-center mb-3">
+        {% for key, label in steps %}
+        <div class="tl-step {{ 'done' if loop.index0 <= cur else '' }}">
+            <div class="tl-dot">{{ '✓' if loop.index0 <= cur else loop.index }}</div>
+            <div class="tl-label">{{ label }}</div>
+        </div>
+        {% if not loop.last %}<div class="tl-bar {{ 'done' if loop.index0 < cur else '' }}"></div>{% endif %}
+        {% endfor %}
+    </div>
+    {% endif %}
+    <div class="tl-list">
+        {% for ev in order_timeline(order) %}
+        <div class="tl-row {{ 'first' if loop.first else '' }}">
+            <div class="tl-time">{{ ev.time|vn_dt('%d/%m') }}<br>{{ ev.time|vn_dt('%H:%M') }}</div>
+            <div class="tl-point"></div>
+            <div class="tl-text"><div class="tl-title">{{ ev.title }}</div><div class="tl-detail">{{ ev.detail }}</div></div>
+        </div>
+        {% endfor %}
+    </div>
+    <p class="small text-muted mt-2 mb-0">Mã đơn hàng: <strong>{{ order.code }}</strong>{% if eta %} · Ngày giao dự kiến chỉ là ước tính.{% endif %}</p>
+</div>
+<style>
+    .tl-steps { gap:0; }
+    .tl-step { text-align:center; min-width:84px; color:#999; }
+    .tl-step.done { color:#0f8a6d; }
+    .tl-dot { width:30px; height:30px; margin:0 auto 4px; border-radius:50%; border:2px solid currentColor; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px; }
+    .tl-step.done .tl-dot { background:#0f8a6d; color:#fff; }
+    .tl-label { font-size:12px; }
+    .tl-bar { flex:1; height:3px; background:#ddd; margin-bottom:18px; }
+    .tl-bar.done { background:#0f8a6d; }
+    .tl-row { display:flex; gap:12px; position:relative; padding-bottom:14px; color:#888; }
+    .tl-row.first { color:#0f8a6d; font-weight:600; }
+    .tl-time { width:48px; flex:none; font-size:12px; text-align:right; }
+    .tl-point { width:10px; height:10px; border-radius:50%; background:currentColor; margin-top:4px; flex:none; position:relative; z-index:1; }
+    .tl-row:not(:last-child)::before { content:''; position:absolute; left:67px; top:14px; bottom:-4px; width:2px; background:#ddd; }
+    .tl-title { font-size:14px; }
+    .tl-detail { font-size:12px; font-weight:400; color:#888; }
+</style>
+{% endif %}

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Giỏ hàng{% endblock %}
+
+{% block content %}
+<h3 class="mb-4">Giỏ hàng của bạn</h3>
+
+{% if items %}
+<table class="table align-middle">
+    <thead>
+        <tr>
+            <th>Sản phẩm</th>
+            <th>Đơn giá</th>
+            <th>Số lượng</th>
+            <th>Thành tiền</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for item in items %}
+        <tr>
+            <td class="d-flex align-items-center gap-2">
+                <img src="{{ item.product.image_url }}" style="width:50px;height:50px;object-fit:cover;" class="rounded">
+                {{ item.product.name }}
+            </td>
+            <td>{{ item.product.final_price | vnd }}</td>
+            <td style="max-width:120px;">
+                <form method="POST" action="{{ url_for('cart.update_quantity', item_id=item.id) }}" class="d-flex"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="number" name="quantity" value="{{ item.quantity }}" min="1" class="form-control form-control-sm">
+                    <button class="btn btn-sm btn-outline-secondary ms-1">↻</button>
+                </form>
+            </td>
+            <td>{{ item.subtotal | vnd }}</td>
+            <td>
+                <form method="POST" action="{{ url_for('cart.remove_item', item_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn btn-sm btn-outline-danger">Xóa</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<div class="text-end">
+    <h4>Tổng cộng: <span class="text-danger">{{ total | vnd }}</span></h4>
+    <a href="{{ url_for('order.checkout') }}" class="btn btn-danger btn-lg">Tiến hành thanh toán</a>
+</div>
+{% else %}
+<p class="text-muted">Giỏ hàng của bạn đang trống.</p>
+<a href="{{ url_for('product.list_products') }}" class="btn btn-danger">Mua sắm ngay</a>
+{% endif %}
+{% endblock %}

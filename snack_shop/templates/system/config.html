@@ -1,0 +1,24 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Cấu hình hệ thống<div class="admin-panel mt-3 col-md-9">
+    <h6 class="fw-bold mb-1">Liên hệ theo chi nhánh</h6>
+    <p class="text-muted small">Khi khách chọn một chi nhánh, chân trang và hóa đơn hiện <b>địa chỉ + số điện thoại của chi nhánh đó</b>. Chưa chọn chi nhánh (hoặc chi nhánh để trống) thì dùng thông tin chung ở trên.</p>
+    <table class="table table-sm align-middle mb-0"><thead><tr><th>Chi nhánh</th><th>Địa chỉ</th><th>Điện thoại</th><th></th></tr></thead><tbody>
+    {% for b in branches %}<tr><td>{{ b.name }}</td><td>{{ b.address or '—' }}</td><td>{{ b.phone or '—' }}</td>
+        <td>{% if current_user.has_permission('branch.manage') %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('branch.edit_branch', branch_id=b.id) }}">Sửa</a>{% endif %}</td></tr>{% endfor %}
+    </tbody></table>
+</div>
+{% endblock %}
+{% block page_title %}Cấu hình hệ thống & thông tin cửa hàng{% endblock %}
+{% block content %}
+<div class="admin-panel"><form method="POST" enctype="multipart/form-data" class="col-md-7">
+    {{ form.hidden_tag() }}
+    {% for f in [form.store_name, form.store_slogan, form.store_address, form.store_phone, form.store_email] %}
+    <div class="mb-3">{{ f.label(class="form-label") }}{{ f(class="form-control") }}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+    {% endfor %}
+    <div class="mb-3">{{ form.logo.label(class="form-label") }}{{ form.logo(class="form-control") }}
+        {% for e in form.logo.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        {% if settings.logo_filename %}<div class="mt-2"><img src="{{ url_for('uploaded_system_file', filename=settings.logo_filename) }}" style="height:60px;" class="border rounded p-1">
+            <div class="form-check mt-1">{{ form.remove_logo(class="form-check-input") }} {{ form.remove_logo.label(class="form-check-label") }}</div></div>{% endif %}</div>
+    {{ form.submit(class="btn btn-brand") }}
+</form></div>
+{% endblock %}

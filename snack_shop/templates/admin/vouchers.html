@@ -1,0 +1,68 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Quản trị - Voucher{% endblock %}
+{% block page_title %}Quản lý voucher{% endblock %}
+
+{% block content %}
+<div class="admin-panel">
+    <div class="admin-panel-header">
+        <h5 class="mb-0">Danh sách voucher ({{ vouchers|length }})</h5>
+        <a href="{{ url_for('admin.add_voucher') }}" class="btn btn-brand">+ Thêm voucher</a>
+    </div>
+
+    <div class="table-responsive">
+    <table class="table admin-table align-middle mb-0">
+        <thead>
+            <tr><th>Mã</th><th>Phạm vi</th><th>Giảm giá</th><th>Đơn tối thiểu</th><th>Đã dùng</th><th>Hết hạn</th><th>Trạng thái</th><th></th></tr>
+        </thead>
+        <tbody>
+            {% for v in vouchers %}
+            <tr>
+                <td><strong>{{ v.code }}</strong><br><span class="small text-muted">{{ v.description }}</span></td>
+                <td>{% if v.branch_id %}<span class="badge bg-info text-dark">{{ v.scope_label }}</span>{% else %}<span class="badge bg-light text-dark border">Toàn hệ thống</span>{% endif %}</td>
+                <td>
+                    {% if v.discount_type == 'percent' %}
+                    {{ v.discount_value }}%{% if v.max_discount_amount %} (tối đa {{ v.max_discount_amount | vnd }}){% endif %}
+                    {% else %}
+                    {{ v.discount_value | vnd }}
+                    {% endif %}
+                </td>
+                <td>{{ v.min_order_amount | vnd }}</td>
+                <td>{{ v.used_count }}{% if v.usage_limit %} / {{ v.usage_limit }}{% endif %}</td>
+                <td>
+                    {% if v.expires_at %}
+                    {{ v.expires_at.strftime('%d/%m/%Y') }}
+                        {% if v.days_left is not none %}
+                            {% if v.days_left <= 3 %}
+                            <span class="expiry-badge urgent d-block">Còn {{ v.days_left }} ngày</span>
+                            {% else %}
+                            <span class="expiry-badge normal d-block">Còn {{ v.days_left }} ngày</span>
+                            {% endif %}
+                        {% endif %}
+                    {% else %}
+                    —
+                    {% endif %}
+                </td>
+                <td>
+                    {% if v.is_valid_now %}
+                    <span class="badge bg-success">Đang hoạt động</span>
+                    {% else %}
+                    <span class="badge bg-secondary">Ngừng/Hết hạn</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <a href="{{ url_for('admin.voucher_usage', voucher_id=v.id) }}" class="btn btn-sm btn-outline-brand">Xem ai đã dùng</a>
+                    {% if can_edit(v) %}<a href="{{ url_for('admin.edit_voucher', voucher_id=v.id) }}" class="btn btn-sm btn-outline-secondary">Sửa</a>
+                    <form method="POST" action="{{ url_for('admin.delete_voucher', voucher_id=v.id) }}" class="d-inline"
+                          onsubmit="return confirm('Xóa voucher này?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="btn btn-sm btn-outline-danger">Xóa</button>
+                    </form>{% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="8" class="text-muted text-center">Chưa có voucher nào.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Sản phẩm yêu thích{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+<h3 class="section-title mb-4">❤️ Sản phẩm yêu thích</h3>
+
+{% if items %}
+<div class="row g-4">
+    {% for w in items %}
+    {% set p = w.product %}
+    <div class="col-6 col-md-3">
+        <div class="product-card h-100">
+            <div class="product-img-wrap">
+                <a href="{{ url_for('product.detail', slug=p.slug) }}">
+                    <img src="{{ p.image_url }}" alt="{{ p.name }}">
+                </a>
+                {% if p.is_out_of_stock %}<span class="out-of-stock-tag">Hết hàng</span>{% endif %}
+                <form method="POST" action="{{ url_for('wishlist.toggle', product_id=p.id) }}" class="wishlist-btn-wrap"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="wishlist-btn active">❤️</button>
+                </form>
+            </div>
+            <div class="product-body">
+                <a href="{{ url_for('product.detail', slug=p.slug) }}" class="product-name">{{ p.name }}</a>
+                <div class="product-price">
+                    <span class="price-final">{{ p.final_price | vnd }}</span>
+                    {% if p.is_on_sale %}<span class="price-old">{{ p.price | vnd }}</span>{% endif %}
+                </div>
+                {% if p.is_out_of_stock %}
+                <button class="btn btn-secondary w-100 btn-sm mt-auto" disabled>Hết hàng</button>
+                {% else %}
+                <form method="POST" action="{{ url_for('cart.add_to_cart', product_id=p.id) }}" class="js-add-to-cart-form mt-auto"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-brand w-100 btn-sm">🛒 Thêm vào giỏ</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<p class="text-muted">Bạn chưa thêm sản phẩm nào vào yêu thích.</p>
+<a href="{{ url_for('product.list_products') }}" class="btn btn-brand">Khám phá sản phẩm</a>
+{% endif %}
+</div>
+{% endblock %}

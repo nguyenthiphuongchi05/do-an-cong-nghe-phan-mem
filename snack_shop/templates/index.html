@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}SnackShop - Thế giới đồ ăn vặt cực đã{% endblock %}
+
+{% block content %}
+
+<section class="hero-section">
+    <div class="container">
+        <div class="row align-items-center g-4">
+            <div class="col-lg-6">
+                <span class="hero-badge">🔥 Thiên đường ăn vặt</span>
+                <h1 class="hero-title">Đồ ăn vặt ngon,<br><span class="accent">giao tận tay</span> bạn</h1>
+                <p class="hero-subtitle">Snack, nước giải khát, bánh tráng, đồ khô — đủ vị cho mọi cơn thèm. Giá tốt, giao nhanh, đảm bảo an toàn.</p>
+                <div class="hero-actions">
+                    <a href="{{ url_for('product.list_products') }}" class="btn btn-brand btn-lg-pill">Mua ngay</a>
+                    <a href="{{ url_for('voucher.list_vouchers') }}" class="btn btn-soft btn-lg-pill">🎟️ Xem mã giảm giá</a>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="hero-collage">
+                    {% for p in products[:4] %}
+                    <a class="hero-tile" href="{{ url_for('product.detail', slug=p.slug) }}"><img src="{{ p.image_url }}" alt="{{ p.name }}"></a>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<div class="perk-strip">
+    <div class="container">
+        <div class="row">
+            <div class="col-md-4"><div class="perk"><div class="perk-icon">🚚</div><div><strong>Giao hàng nhanh</strong><span>Nhận hàng trong ngày tại nội thành</span></div></div></div>
+            <div class="col-md-4"><div class="perk"><div class="perk-icon">🛡️</div><div><strong>An toàn, rõ nguồn gốc</strong><span>Hạn dùng được kiểm soát theo từng lô</span></div></div></div>
+            <div class="col-md-4"><div class="perk"><div class="perk-icon">💸</div><div><strong>Giá tốt mỗi ngày</strong><span>Nhiều voucher giảm giá cho đơn hàng</span></div></div></div>
+        </div>
+    </div>
+</div>
+
+<section class="container py-5">
+    <h3 class="section-title text-center">Danh Mục Nổi Bật</h3>
+    <div class="row justify-content-center g-3 mt-2">
+        {% for cat in categories %}
+        <div class="col-6 col-md-2">
+            <a href="{{ url_for('product.list_products', **{'danh-muc': cat.slug}) }}" class="category-card">
+                <span class="category-icon">{{ cat.icon or "🍬" }}</span>
+                <span class="category-name">{{ cat.name }}</span>
+            </a>
+        </div>
+        {% else %}
+        <p class="text-muted text-center">Chưa có danh mục nào. Vào trang quản trị để thêm.</p>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="container-fluid bg-soft py-5">
+    <div class="container">
+        <h3 class="section-title text-center">Danh Sách Sản Phẩm Nổi Bật</h3>
+        <div class="row g-4 mt-2">
+            {% for p in products %}
+            <div class="col-6 col-md-4 col-lg-3">
+                {% include "partials/_product_card.html" %}
+            </div>
+            {% else %}
+            <p class="text-muted text-center">Chưa có sản phẩm nào. Chạy <code>python seed.py</code> để có dữ liệu mẫu.</p>
+            {% endfor %}
+        </div>
+        <div class="text-center mt-4">
+            <a href="{{ url_for('product.list_products') }}" class="btn btn-outline-brand">Xem tất cả sản phẩm</a>
+        </div>
+    </div>
+</section>
+
+<section class="container py-5">
+    <div class="voucher-box">
+        <span class="voucher-eyebrow">🎟️ Khuyến mãi có hạn</span>
+        <h4 class="text-center fw-bold">Sưu Tầm Mã Giảm Giá</h4>
+        <p class="text-center text-muted small">Số lượng có hạn, nhanh tay lưu mã liền kẻo lỡ khi thanh toán ở trang checkout</p>
+        <div class="row g-3 mt-2">
+            {% for v in vouchers %}
+            <div class="col-md-4">
+                <div class="voucher-card">
+                    <strong>
+                        {% if v.discount_type == 'percent' %}
+                        Giảm {{ v.discount_value }}%{% if v.max_discount_amount %} (tối đa {{ v.max_discount_amount | vnd }}){% endif %}
+                        {% else %}
+                        Giảm {{ v.discount_value | vnd }}
+                        {% endif %}
+                        {% if v.min_order_amount %} cho đơn từ {{ v.min_order_amount | vnd }}{% endif %}
+                    </strong>
+                    <p class="small text-muted mb-2">Mã: <strong>{{ v.code }}</strong></p>
+                    {% if v.days_left is not none %}
+                        {% if v.days_left <= 3 %}
+                        <span class="expiry-badge urgent">⏳ Còn {{ v.days_left }} ngày</span>
+                        {% else %}
+                        <span class="expiry-badge normal">Còn {{ v.days_left }} ngày</span>
+                        {% endif %}
+                    {% endif %}
+                    <div class="mt-2">
+                    {% if v.code in used_codes %}
+                        <span class="used-badge">Bạn đã dùng mã này</span>
+                    {% elif current_user.is_authenticated %}
+                        {% if v.id in saved_ids %}
+                        <button class="btn btn-sm btn-brand w-100" disabled>Đã lưu</button>
+                        {% else %}
+                        <form method="POST" action="{{ url_for('voucher.save_voucher', voucher_id=v.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm btn-outline-brand w-100">Lưu mã</button>
+                        </form>
+                        {% endif %}
+                    {% else %}
+                    <a href="{{ url_for('auth.login') }}" class="btn btn-sm btn-outline-brand w-100">Đăng nhập để lưu</a>
+                    {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% else %}
+            <p class="text-muted text-center">Hiện chưa có mã giảm giá nào.</p>
+            {% endfor %}
+        </div>
+        {% if vouchers %}
+        <div class="text-center mt-3">
+            <a href="{{ url_for('voucher.list_vouchers') }}" class="small">Xem tất cả mã giảm giá &rarr;</a>
+        </div>
+        {% endif %}
+    </div>
+</section>
+
+{% endblock %}

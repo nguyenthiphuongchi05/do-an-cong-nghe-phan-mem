@@ -1,0 +1,31 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Điều chỉnh kho{% endblock %}
+{% block page_title %}Phiếu điều chỉnh kho{% endblock %}
+{% block content %}
+<div class="admin-panel">
+<div class="admin-panel-header"><div class="text-muted small">Tồn kho chỉ đổi khi phiếu được duyệt. Phiếu của nhân viên do quản lý chi nhánh duyệt, phiếu của quản lý chi nhánh do quản lý chuỗi duyệt; không ai tự duyệt phiếu của mình.</div>
+    {% if can_create %}<a href="{{ url_for('adjust.create_adjustment') }}" class="btn btn-brand">+ Lập phiếu điều chỉnh</a>{% endif %}</div>
+<form method="get" class="d-flex gap-2 p-3">
+  <select name="status" class="form-select form-select-sm" style="max-width:200px" onchange="this.form.submit()">
+    <option value="">Mọi trạng thái</option>
+    {% for k, v in {'pending': 'Chờ duyệt', 'approved': 'Đã duyệt', 'rejected': 'Từ chối'}.items() %}<option value="{{ k }}" {% if status == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+  </select></form>
+<div class="table-responsive"><table class="table admin-table align-middle mb-0">
+<thead><tr><th>Mã</th><th>Thời gian</th><th>Chi nhánh</th><th>Sản phẩm</th><th class="text-end">Tồn HT</th><th class="text-end">Thực tế</th><th class="text-end">Chênh lệch</th><th>Lý do</th><th>Trạng thái</th><th></th></tr></thead><tbody>
+{% for t in rows %}<tr><td><b>{{ t.code }}</b></td>
+<td>{{ t.created_at.strftime('%d/%m/%Y %H:%M') }}<div class="small text-muted">{{ t.created_by.full_name }} ({{ ROLE_LABELS[t.created_by.role] }})</div></td>
+<td>{{ t.branch.code }}</td><td>{{ t.product.name }}</td>
+<td class="text-end">{{ t.system_qty }}</td><td class="text-end">{{ t.actual_qty }}</td>
+<td class="text-end fw-bold {% if t.diff < 0 %}text-danger{% else %}text-success{% endif %}">{{ '%+d' % t.diff }}</td>
+<td class="small">{{ t.reason_label }}{% if t.note %}<div class="text-muted">{{ t.note }}</div>{% endif %}</td>
+<td><span class="badge {{ t.status_class }}">{{ t.status_label }}</span>
+  {% if t.reviewed_at %}<div class="small text-muted">{{ t.reviewed_at.strftime('%d/%m %H:%M') }}{% if t.reviewed_by %} · {{ t.reviewed_by.full_name }}{% endif %}</div>{% endif %}
+  {% if t.review_note %}<div class="small">{{ t.review_note }}</div>{% endif %}</td>
+<td class="text-nowrap">
+{% if can_review(t) %}
+  <form method="post" action="{{ url_for('adjust.approve_adjustment', ticket_id=t.id) }}" class="d-inline" onsubmit="return confirm('Duyệt phiếu và điều chỉnh tồn kho {{ '%+d' % t.diff }}?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-success">Duyệt</button></form>
+  <form method="post" action="{{ url_for('adjust.reject_adjustment', ticket_id=t.id) }}" class="d-inline" onsubmit="var r=prompt('Lý do từ chối:'); if(!r){return false;} this.note.value=r;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="note"><button class="btn btn-sm btn-outline-danger">Từ chối</button></form>
+{% endif %}</td></tr>
+{% else %}<tr><td colspan="10" class="text-center text-muted py-4">Chưa có phiếu điều chỉnh nào.</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

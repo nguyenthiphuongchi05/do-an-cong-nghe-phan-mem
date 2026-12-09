@@ -1,0 +1,13 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}{{ 'Thêm' if mode == 'add' else 'Sửa' }} chi nhánh{% endblock %}
+{% block page_title %}{{ 'Thêm chi nhánh' if mode == 'add' else 'Sửa chi nhánh' }}{% endblock %}
+{% block content %}
+<div class="admin-panel"><form method="POST" class="col-md-6">
+    {{ form.hidden_tag() }}
+    {% for f in [form.code, form.name, form.address, form.phone] %}
+    <div class="mb-3">{{ f.label(class="form-label") }}{{ f(class="form-control") }}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+    {% endfor %}
+    <div class="form-check mb-3">{{ form.is_active(class="form-check-input") }} {{ form.is_active.label(class="form-check-label") }}</div>
+    {{ form.submit(class="btn btn-brand") }} <a href="{{ url_for('branch.branches') }}" class="btn btn-outline-secondary">Hủy</a>
+</form></div>
+{% endblock %}

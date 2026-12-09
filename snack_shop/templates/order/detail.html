@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Chi tiết đơn {{ order.code }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+<a href="{{ url_for('order.history') }}" class="small d-inline-block mb-3">&larr; Quay lại đơn hàng của tôi</a>
+<h3 class="mb-1">Đơn hàng {{ order.code }}</h3>
+<p class="text-muted">Đặt lúc {{ order.created_at|vn_dt('%d/%m/%Y %H:%M') }}</p>
+
+<div class="row">
+    <div class="col-md-7">
+        <h5>Sản phẩm</h5>
+        <table class="table">
+            <thead><tr><th>Sản phẩm</th><th>SL</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
+            <tbody>
+                {% for item in order.items %}
+                <tr>
+                    <td>{{ item.product_name }}
+                        {% if order.status == 'completed' and item.product %}<br><a class="small" href="{{ url_for('product.detail', slug=item.product.slug) }}#review">⭐ Đánh giá sản phẩm</a>{% endif %}</td>
+                    <td>{{ item.quantity }}</td>
+                    <td>{{ item.price | vnd }}</td>
+                    <td>{{ item.subtotal | vnd }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="col-md-5">
+        <h5>Thông tin giao hàng</h5>
+        <p class="mb-1"><strong>{{ order.receiver_name }}</strong> - {{ order.receiver_phone }}</p>
+        <p class="mb-1">{{ order.shipping_address }}</p>
+        {% if order.note %}<p class="mb-1 text-muted">Ghi chú: {{ order.note }}</p>{% endif %}
+
+        {% set sh = order.shipment %}
+        {% if sh %}
+        <div class="card card-body mt-3">
+            <div class="d-flex justify-content-between flex-wrap gap-2">
+                <div><div class="small text-muted">{{ sh.carrier }}</div>
+                    <strong>{{ sh.tracking_code }}</strong>
+                    <button type="button" class="btn btn-sm btn-link p-0 ms-1" onclick="navigator.clipboard && navigator.clipboard.writeText('{{ sh.tracking_code }}')">Sao chép</button></div>
+                <span class="badge bg-info text-dark align-self-start">{{ ship_label(sh.status) }}</span>
+            </div>
+            {% if sh.driver_name %}
+            <div class="mt-2">🛵 Shipper giao hàng: <strong>{{ sh.driver_name }}</strong>{% if sh.driver_phone %} · <a href="tel:{{ sh.driver_phone }}">{{ sh.driver_phone }}</a>{% endif %}</div>
+            {% endif %}
+            {% if sh.status == 'delivered' %}
+            <hr class="my-2">
+            {% if sh.driver_rating %}
+            <div>Bạn đã chấm điểm shipper: <span style="color:#f5a623;font-size:20px;">{{ '★' * sh.driver_rating }}<span style="color:#ccc;">{{ '★' * (5 - sh.driver_rating) }}</span></span>
+                {% if sh.driver_rating_comment %}<div class="small text-muted">"{{ sh.driver_rating_comment }}"</div>{% endif %}</div>
+            {% else %}
+            <form method="POST" action="{{ url_for('order.rate_driver', order_code=order.code) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="fw-bold mb-1">Chấm điểm cho shipper?</div>
+                <div class="d-flex gap-3 mb-2">
+                    {% for n in range(1, 6) %}
+                    <label class="text-center" style="cursor:pointer;"><input type="radio" name="stars" value="{{ n }}" required><br>{{ n }} ★</label>
+                    {% endfor %}
+                </div>
+                <input name="comment" class="form-control form-control-sm mb-2" placeholder="Nhận xét (không bắt buộc)" maxlength="255">
+                <button class="btn btn-sm btn-outline-danger">Gửi đánh giá</button>
+            </form>
+            {% endif %}
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {% include "partials/_order_timeline.html" %}
+
+        <h5 class="mt-4">Thanh toán</h5>
+        <p class="mb-1">Phương thức: {{ {'cod': 'Thanh toán khi nhận hàng (COD)', 'bank_transfer': 'Chuyển khoản ngân hàng'}.get(order.payment_method, order.payment_method) }}</p>
+        {% if order.payment_method == 'bank_transfer' %}
+            {% include "partials/_payos_payment.html" %}
+        {% endif %}
+
+        {% if order.voucher_code_list %}
+        <h5 class="mt-4">Voucher đã dùng</h5>
+        {% for code in order.voucher_code_list %}
+        <span class="badge mb-1" style="background-color:#E4292C;">{{ code }}</span>
+        {% endfor %}
+        {% endif %}
+
+        <h5 class="mt-4">Trạng thái: <span class="badge {{ order_status_class(order.status) }}">{{ order_status_label(order.status) }}</span></h5>
+
+        {% if order.refund_status == 'pending' %}
+        <div class="alert alert-warning small mt-3">💸 <strong>Chờ hoàn tiền:</strong> đơn đã bị hủy, cửa hàng sẽ chuyển khoản hoàn lại <strong>{{ order.refund_amount | vnd }}</strong> cho bạn. Vui lòng chờ, nếu lâu hãy liên hệ cửa hàng.</div>
+        {% elif order.refund_status == 'done' %}
+        <div class="alert alert-success small mt-3">✅ <strong>Đã hoàn tiền {{ order.refund_amount | vnd }}</strong>{% if order.refund_at %} lúc {{ order.refund_at|vn_dt('%d/%m/%Y %H:%M') }}{% endif %}.<br>Mã giao dịch / ghi chú: {{ order.refund_note }}</div>
+        {% endif %}
+
+        {% if order.request_status %}
+        <div class="alert alert-{{ {'pending':'warning','approved':'success','rejected':'danger'}[order.request_status] }} small mt-3">
+            Yêu cầu <strong>{{ type_labels.get(order.request_type) }}</strong> —
+            {{ {'pending':'đang chờ xử lý','approved':'đã được chấp nhận','rejected':'bị từ chối'}[order.request_status] }}.<br>
+            Lý do của bạn: {{ order.request_reason }}
+            {% if order.request_note %}<br>Phản hồi: {{ order.request_note }}{% endif %}
+        </div>
+        {% endif %}
+
+        {% if can_cancel or can_exchange %}
+        <form method="POST" action="{{ url_for('order.submit_request', order_code=order.code) }}" class="card card-body mt-3"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label class="form-label fw-bold">Gửi yêu cầu {% if can_cancel %}hủy đơn{% else %}đổi hàng (trong {{ exchange_days }} ngày){% endif %}</label>
+            <input type="hidden" name="request_type" value="{{ 'cancel' if can_cancel else 'exchange' }}">
+            <textarea name="reason" class="form-control mb-2" rows="2" placeholder="Nhập lý do..." required></textarea>
+            <button class="btn btn-outline-danger btn-sm">Gửi yêu cầu</button>
+        </form>
+        {% endif %}
+
+        <ul class="list-group mt-4">
+            <li class="list-group-item d-flex justify-content-between">
+                <span>Tạm tính</span><span>{{ order.subtotal_amount | vnd }}</span>
+            </li>
+            {% if order.discount_amount %}
+            <li class="list-group-item d-flex justify-content-between text-success">
+                <span>Giảm giá</span><span>-{{ order.discount_amount | vnd }}</span>
+            </li>
+            {% endif %}
+            <li class="list-group-item d-flex justify-content-between fw-bold">
+                <span>Tổng cộng</span><span style="color:#B71C1C;">{{ order.total_amount | vnd }}</span>
+            </li>
+        </ul>
+    </div>
+</div>
+</div>
+{% endblock %}

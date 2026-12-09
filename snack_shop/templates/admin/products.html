@@ -1,0 +1,49 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Quản trị - Sản phẩm{% endblock %}
+{% block page_title %}Quản lý sản phẩm{% endblock %}
+
+{% block content %}
+<div class="admin-panel">
+    <div class="admin-panel-header">
+        <h5 class="mb-0">Danh sách sản phẩm ({{ products|length }})</h5>
+        {% if can_manage %}<a href="{{ url_for('admin.add_product') }}" class="btn btn-brand">+ Thêm sản phẩm</a>
+        {% else %}<span class="text-muted small">Chỉ xem. Sản phẩm và giá bán do Quản lý chuỗi quản lý.</span>{% endif %}
+    </div>
+
+    <div class="table-responsive">
+    <table class="table admin-table align-middle mb-0">
+        <thead>
+            <tr><th>Ảnh</th><th>Tên</th><th>Danh mục</th><th>Nhà cung cấp</th><th>Giá</th><th>Tồn kho{% if current_branch %} ({{ current_branch.code }}){% else %} (tổng){% endif %}</th>{% if can_manage %}<th></th>{% endif %}</tr>
+        </thead>
+        <tbody>
+            {% for p in products %}
+            <tr>
+                <td><img src="{{ p.image_url }}" style="width:50px;height:50px;object-fit:cover;" class="rounded"></td>
+                <td>{{ p.name }}</td>
+                <td>{{ p.category.name }}</td>
+                <td>{{ p.supplier.name if p.supplier else '—' }}</td>
+                <td>{{ p.final_price | vnd }}</td>
+                <td>
+                    {{ p.stock }}
+                    {% if p.is_out_of_stock %}
+                    <span class="badge bg-danger">Hết hàng</span>
+                    {% elif p.is_low_stock %}
+                    <span class="badge" style="background-color:#FFB020;color:#4a2e00;">Sắp hết</span>
+                    {% endif %}
+                </td>
+                {% if can_manage %}<td>
+                    <a href="{{ url_for('admin.edit_product', product_id=p.id) }}" class="btn btn-sm btn-outline-secondary">Sửa</a>
+                    <form method="POST" action="{{ url_for('admin.delete_product', product_id=p.id) }}" class="d-inline"
+                          onsubmit="return confirm('Xóa sản phẩm này?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="btn btn-sm btn-outline-danger">Xóa</button>
+                    </form>
+                </td>{% endif %}
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="text-muted text-center">Chưa có sản phẩm nào.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+{% endblock %}

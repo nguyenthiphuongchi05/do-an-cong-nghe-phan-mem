@@ -1,0 +1,66 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Phiếu {{ receipt.code }}{% endblock %}
+{% block page_title %}Phiếu nhập {{ receipt.code }}{% endblock %}
+{% block content %}
+<a href="{{ url_for('receipt.receipts') }}" class="small d-inline-block mb-2">&larr; Danh sách phiếu nhập</a>
+<div class="admin-panel mb-3">
+    <div class="d-flex justify-content-between"><h5>{{ receipt.supplier.name }}</h5><span class="badge {{ receipt.status_class }}">{{ receipt.status_label }}</span></div>
+    <p class="small text-muted mb-1">Lập bởi {{ receipt.created_by.full_name }} · {{ receipt.created_at|vn_dt('%d/%m/%Y %H:%M') }}
+        · Phân công: {{ receipt.assigned_to.full_name if receipt.assigned_to else 'chưa phân công' }}
+        {% if receipt.received_by %}· Nhập kho bởi {{ receipt.received_by.full_name }} ({{ receipt.received_at|vn_dt('%d/%m/%Y %H:%M') }}){% endif %}</p>
+    {% if receipt.note %}<p class="mb-0">Ghi chú: {{ receipt.note }}</p>{% endif %}
+</div>
+
+{% set recording = receipt.status == 'pending' and current_user.has_permission('receipt.record') %}
+<form method="POST" action="{{ url_for('receipt.record_receipt', code=receipt.code) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="admin-panel mb-3">
+<div class="table-responsive"><table class="table admin-table align-middle mb-0">
+<thead><tr><th>Sản phẩm</th><th>SL dự kiến</th><th>SL thực nhận</th><th>Giá nhập</th><th>Hạn dùng</th><th>Thành tiền</th></tr></thead><tbody>
+{% for i in receipt.items %}<tr>
+<td>{{ i.product.name }}</td><td>{{ i.quantity }}</td>
+{% if recording %}
+<td><input type="number" min="0" name="received_{{ i.id }}" value="{{ i.quantity }}" class="form-control form-control-sm" style="width:100px;"></td>
+<td><input type="number" min="0" name="price_{{ i.id }}" value="{{ i.import_price }}" class="form-control form-control-sm" style="width:120px;"></td>
+<td><input type="date" name="expiry_{{ i.id }}" value="{{ i.expiry_date.isoformat() if i.expiry_date else '' }}" class="form-control form-control-sm" style="width:160px;"></td>
+<td class="line-total" data-id="{{ i.id }}">{{ (i.quantity * i.import_price) | vnd }}</td>
+{% else %}
+<td>{{ i.received_quantity if i.received_quantity is not none else '—' }}</td><td>{{ i.import_price | vnd }}</td>
+<td>{{ i.expiry_date|vn_dt('%d/%m/%Y') if i.expiry_date else '—' }}</td><td>{{ i.subtotal | vnd }}</td>
+{% endif %}</tr>{% endfor %}
+</tbody>
+<tfoot><tr class="fw-bold"><td colspan="5" class="text-end">Tổng giá trị {{ 'thực nhập' if (receipt.status == 'completed' or recording) else 'dự kiến' }}</td><td id="grand-total">{{ (receipt.total_amount if receipt.status == 'completed' else receipt.expected_amount) | vnd }}</td></tr></tfoot>
+</table></div></div>
+{% if recording %}<p class="small text-muted">Mọi dòng có hàng phải nhập hạn dùng, và hạn dùng phải còn ít nhất 30 ngày. Dòng nào hạn quá ngắn thì nhập "SL thực nhận" = 0 để từ chối và trả lại nhà cung cấp.</p>{% endif %}
+{% if recording %}<button class="btn btn-brand" onclick="return confirm('Xác nhận nhập kho? Tồn kho sẽ được cộng ngay.')">✅ Ghi nhận nhập kho</button>{% endif %}
+</form>
+
+{% if receipt.status == 'pending' and current_user.has_permission('receipt.manage') %}
+<div class="admin-panel mt-3 d-flex flex-wrap gap-3 align-items-center">
+    <form method="POST" action="{{ url_for('receipt.assign_receipt', code=receipt.code) }}" class="d-flex gap-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <select name="assigned_to_id" class="form-select form-select-sm">{% for u in staff_list %}<option value="{{ u.id }}" {% if receipt.assigned_to_id == u.id %}selected{% endif %}>{{ u.full_name }}</option>{% endfor %}</select>
+        <button class="btn btn-sm btn-outline-brand text-nowrap">Phân công lại</button>
+    </form>
+    <form method="POST" action="{{ url_for('receipt.cancel_receipt', code=receipt.code) }}" onsubmit="return confirm('Hủy phiếu nhập này?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-sm btn-outline-danger">Hủy phiếu</button></form>
+</div>
+{% endif %}
+{% if recording %}
+<script>
+(function(){
+  var fmt=function(n){return n.toLocaleString('vi-VN')+'đ';};
+  function calc(){
+    var total=0;
+    document.querySelectorAll('.line-total').forEach(function(td){
+      var id=td.dataset.id;
+      var q=parseInt((document.querySelector('[name="received_'+id+'"]')||{}).value)||0;
+      var pr=parseInt((document.querySelector('[name="price_'+id+'"]')||{}).value)||0;
+      td.textContent=fmt(q*pr); total+=q*pr;
+    });
+    var g=document.getElementById('grand-total'); if(g) g.textContent=fmt(total);
+  }
+  document.querySelectorAll('input[name^="received_"],input[name^="price_"]').forEach(function(i){i.addEventListener('input',calc);});
+  calc();
+})();
+</script>
+{% endif %}
+{% endblock %}

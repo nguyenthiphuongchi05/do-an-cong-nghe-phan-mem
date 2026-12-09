@@ -1,0 +1,68 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}{% if mode == 'add' %}Thêm sản phẩm{% else %}Sửa sản phẩm{% endif %}{% endblock %}
+{% block page_title %}{% if mode == 'add' %}Thêm sản phẩm mới{% else %}Sửa sản phẩm{% endif %}{% endblock %}
+
+{% block content %}
+<div class="admin-panel">
+<form method="POST" enctype="multipart/form-data" class="col-md-8">
+    {{ form.hidden_tag() }}
+
+    <div class="mb-3">
+        {{ form.name.label(class="form-label") }}
+        {{ form.name(class="form-control") }}
+    </div>
+
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            {{ form.category_id.label(class="form-label") }}
+            {{ form.category_id(class="form-select") }}
+        </div>
+        <div class="col-md-6 mb-3">
+            {{ form.supplier_id.label(class="form-label") }}
+            {{ form.supplier_id(class="form-select") }}
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-4 mb-3">
+            {{ form.price.label(class="form-label") }}
+            {{ form.price(class="form-control") }}
+        </div>
+        <div class="col-md-4 mb-3">
+            {{ form.sale_price.label(class="form-label") }}
+            {{ form.sale_price(class="form-control") }}
+        </div>
+        <div class="col-md-4 mb-3">
+            <label class="form-label">Tồn kho</label>
+            <div class="form-control-plaintext small text-muted">
+                {% if mode == 'edit' and product %}Tổng {{ product.stock }} (xem theo chi nhánh ở mục Tồn kho). {% endif %}
+                Tồn kho do từng chi nhánh quản lý qua phiếu nhập, bán hàng, chuyển kho và phiếu điều chỉnh, không sửa trực tiếp ở đây.
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-4 mb-3">
+            {{ form.cost_price.label(class="form-label") }}
+            {{ form.cost_price(class="form-control") }}
+        </div>
+    </div>
+
+    <div class="mb-3">
+        {{ form.description.label(class="form-label") }}
+        {{ form.description(class="form-control", rows=4) }}
+    </div>
+
+    <div class="mb-3">
+        {{ form.image.label(class="form-label") }}
+        {{ form.image(class="form-control") }}
+        {% if mode == 'edit' and product.image_filename %}
+        <img src="{{ product.image_url }}" class="mt-2 rounded" style="width:100px;height:100px;object-fit:cover;">
+        {% endif %}
+    </div>
+
+    {{ form.submit(class="btn btn-brand") }}
+    <a href="{{ url_for('admin.products') }}" class="btn btn-outline-secondary">Hủy</a>
+</form>
+</div>
+{% endblock %}

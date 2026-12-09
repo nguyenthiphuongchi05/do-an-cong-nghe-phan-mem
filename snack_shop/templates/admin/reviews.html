@@ -1,0 +1,81 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Quản lý đánh giá{% endblock %}
+{% block page_title %}Quản lý đánh giá{% endblock %}
+{% block content %}
+<div class="admin-panel">
+  <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
+    <a class="btn btn-sm {{ 'btn-brand' if not rating else 'btn-outline-secondary' }}" href="{{ url_for('admin.reviews') }}">Tất cả ({{ total }})</a>
+    <a class="btn btn-sm {{ 'btn-danger' if rating == 'bad' else 'btn-outline-danger' }}" href="{{ url_for('admin.reviews', rating='bad') }}">Đánh giá xấu 1-2 sao ({{ bad }})</a>
+    <a class="btn btn-sm {{ 'btn-primary' if rating == 'unreplied' else 'btn-outline-primary' }}" href="{{ url_for('admin.reviews', rating='unreplied') }}">💬 Chưa phản hồi ({{ unreplied }})</a>
+    <a class="btn btn-sm {{ 'btn-danger' if rating == 'profane' else 'btn-outline-danger' }}" href="{{ url_for('admin.reviews', rating='profane') }}">🚫 Từ thô tục ({{ profane_ids|length }})</a>
+    {% for n in [5, 4, 3, 2, 1] %}<a class="btn btn-sm {{ 'btn-secondary' if rating == n|string else 'btn-outline-secondary' }}" href="{{ url_for('admin.reviews', rating=n) }}">{{ n }}★ ({{ counts.get(n, 0) }})</a>{% endfor %}
+    <form method="get" class="ms-auto d-flex gap-2">
+      {% if rating %}<input type="hidden" name="rating" value="{{ rating }}">{% endif %}
+      <input name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Tìm sản phẩm, khách, nội dung..." style="width:260px">
+      <button class="btn btn-sm btn-outline-secondary">Tìm</button>
+    </form>
+  </div>
+
+  <form method="post" action="{{ url_for('admin.delete_reviews') }}" id="bulkForm"
+        onsubmit="if(event.submitter && event.submitter.dataset.purge){return true;} var n=document.querySelectorAll('.rv:checked').length; if(!n){alert('Hãy tick chọn ít nhất một đánh giá.');return false;} return confirm('Xóa '+n+' đánh giá đã chọn? Không thể hoàn tác.');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="pickBad">Tick các đánh giá xấu (1-2 sao)</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="pickProfane">Tick đánh giá thô tục</button>
+      <button type="submit" class="btn btn-sm btn-outline-danger" formaction="{{ url_for('admin.purge_profane_reviews') }}" formnovalidate data-purge="1"
+              onclick="return confirm('Xóa TẤT CẢ đánh giá chứa từ thô tục ({{ profane_ids|length }})? Không thể hoàn tác.');">Xóa luôn đánh giá thô tục</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="clearAll">Bỏ chọn</button>
+      <span class="small text-muted" id="pickedCount">Đã chọn 0</span>
+      <button class="btn btn-sm btn-danger ms-auto">🗑 Xóa đánh giá đã chọn</button>
+    </div>
+    <div class="table-responsive"><table class="table admin-table align-middle mb-0">
+      <thead><tr><th style="width:36px"><input type="checkbox" id="checkAll" title="Chọn tất cả"></th><th>Sản phẩm</th><th>Khách hàng</th><th>Số sao</th><th>Nội dung</th><th>Phản hồi</th><th>Ảnh/video</th><th>Ngày</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+      <tr>
+        <td><input type="checkbox" class="rv" name="review_id" value="{{ r.id }}" data-rating="{{ r.rating }}" data-profane="{{ 1 if r.id in profane_ids else 0 }}"></td>
+        <td><a href="{{ url_for('product.detail', slug=r.product.slug) }}#review">{{ r.product.name }}</a></td>
+        <td>{{ r.user.full_name }}<div class="small text-muted">{{ r.user.email }}</div></td>
+        <td class="text-nowrap {{ 'text-danger' if r.rating <= 2 else '' }}">{{ '★' * r.rating }}<span class="text-muted">{{ '★' * (5 - r.rating) }}</span> <span class="small">{{ r.rating }}</span></td>
+        <td style="max-width:360px">{{ r.comment or '—' }}{% if r.id in profane_ids %} <span class="badge bg-danger">Thô tục</span>{% endif %}</td>
+        <td style="min-width:240px">
+          {% if r.reply_text %}<div class="small mb-1">{{ r.reply_text }}<div class="text-muted">— {{ r.reply_by.full_name if r.reply_by else 'Cửa hàng' }}{% if r.reply_at %}, {{ r.reply_at|vn_dt('%d/%m/%Y') }}{% endif %}</div></div>{% endif %}
+          <details><summary class="small text-primary" style="cursor:pointer">{{ 'Sửa phản hồi' if r.reply_text else 'Trả lời' }}</summary>
+            <div class="mt-1"><textarea class="form-control form-control-sm mb-1 reply-text" rows="2" maxlength="1000" data-rid="{{ r.id }}">{{ r.reply_text or '' }}</textarea>
+            <button type="button" class="btn btn-sm btn-brand" data-reply="{{ r.id }}" data-url="{{ url_for('product.reply_review', review_id=r.id) }}">Đăng</button></div>
+          </details>
+        </td>
+        <td>{{ r.media|length if r.media else '—' }}</td>
+        <td class="small text-nowrap">{{ r.created_at|vn_dt }}</td>
+      </tr>
+      {% else %}<tr><td colspan="8" class="text-muted text-center py-4">Không có đánh giá phù hợp.</td></tr>{% endfor %}
+      </tbody></table></div>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+  const boxes = () => Array.from(document.querySelectorAll('.rv'));
+  const count = () => { document.getElementById('pickedCount').textContent = 'Đã chọn ' + boxes().filter(b => b.checked).length; };
+  document.getElementById('checkAll').addEventListener('change', e => { boxes().forEach(b => b.checked = e.target.checked); count(); });
+  document.getElementById('pickBad').addEventListener('click', () => { boxes().forEach(b => b.checked = Number(b.dataset.rating) <= 2); count(); });
+  document.getElementById('pickProfane').addEventListener('click', () => { boxes().forEach(b => b.checked = b.dataset.profane === '1'); count(); });
+  document.getElementById('clearAll').addEventListener('click', () => { boxes().forEach(b => b.checked = false); document.getElementById('checkAll').checked = false; count(); });
+  // gửi phản hồi bằng form riêng (không nằm trong form xóa hàng loạt)
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-reply]');
+    if (!b) return;
+    const f = document.createElement('form');
+    f.method = 'POST'; f.action = b.dataset.url;
+    const add = (n, v) => { const i = document.createElement('input'); i.type = 'hidden'; i.name = n; i.value = v; f.appendChild(i); };
+    add('csrf_token', document.querySelector('#bulkForm input[name=csrf_token]').value);
+    add('reply', document.querySelector('.reply-text[data-rid="' + b.dataset.reply + '"]').value);
+    add('next', location.pathname + location.search);
+    document.body.appendChild(f); f.submit();
+  });
+  document.addEventListener('change', e => { if (e.target.classList && e.target.classList.contains('rv')) count(); });
+})();
+</script>
+{% endblock %}

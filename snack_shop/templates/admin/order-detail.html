@@ -1,0 +1,104 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Đơn {{ order.code }}{% endblock %}
+{% block page_title %}Đơn hàng {{ order.code }}{% endblock %}
+
+{% block content %}
+<a href="{{ url_for('admin.orders') }}" class="small d-inline-block mb-2">&larr; Danh sách đơn hàng</a>
+<div class="row g-3">
+<div class="col-lg-7">
+    <div class="admin-panel mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h5 class="mb-0">Sản phẩm</h5>
+            <span class="badge {{ order_status_class(order.status) }}">{{ order_status_label(order.status) }}</span>
+        </div>
+        <table class="table admin-table mb-2">
+            <thead><tr><th>Sản phẩm</th><th>SL</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
+            <tbody>{% for i in order.items %}<tr><td>{{ i.product_name }}</td><td>{{ i.quantity }}</td><td>{{ i.price | vnd }}</td><td>{{ i.subtotal | vnd }}</td></tr>{% endfor %}</tbody>
+        </table>
+        <div class="text-end">Tạm tính: {{ order.subtotal_amount | vnd }}{% if order.discount_amount %} · Giảm: -{{ order.discount_amount | vnd }}{% endif %}<br><strong>Tổng: {{ order.total_amount | vnd }}</strong></div>
+    </div>
+
+    {% if order.request_status %}
+    <div class="admin-panel mb-3 border border-{{ {'pending':'warning','approved':'success','rejected':'danger'}[order.request_status] }}">
+        <h6>Yêu cầu {{ request_type_labels.get(order.request_type) }} — {{ request_status_labels.get(order.request_status) }}</h6>
+        <p class="mb-1">Lý do khách: "{{ order.request_reason }}"{% if order.request_at %} <span class="text-muted small">({{ order.request_at|vn_dt('%d/%m/%Y %H:%M') }})</span>{% endif %}</p>
+        {% if order.request_note %}<p class="mb-1 small">Phản hồi: {{ order.request_note }}{% if order.request_handled_by %} — {{ order.request_handled_by.full_name }}{% endif %}</p>{% endif %}
+        {% if order.request_status == 'pending' and current_user.has_permission('order.request') %}
+        <form method="POST" action="{{ url_for('admin.handle_request', order_id=order.id) }}" class="d-flex flex-wrap gap-2 mt-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input name="note" class="form-control form-control-sm" style="max-width:320px;" placeholder="Ghi chú phản hồi (bắt buộc khi từ chối)">
+            <button name="decision" value="approve" class="btn btn-sm btn-success" onclick="return confirm('Chấp nhận yêu cầu?{% if order.request_type == 'cancel' %} Đơn sẽ bị hủy và hoàn tồn kho.{% endif %}')">Chấp nhận</button>
+            <button name="decision" value="reject" class="btn btn-sm btn-outline-danger">Từ chối</button>
+        </form>
+        {% if order.request_type == 'cancel' and order.is_paid and order.payment_method == 'bank_transfer' %}<p class="small text-danger mt-2 mb-0">Đơn đã nhận tiền chuyển khoản — khi chấp nhận hủy, đơn sẽ chuyển sang "Chờ hoàn tiền" để nhân viên hoàn lại cho khách.</p>{% endif %}
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+
+<div class="col-lg-5">
+    <div class="admin-panel mb-3">
+        <h5>Giao hàng</h5>
+        <p class="mb-1"><strong>{{ order.receiver_name }}</strong> — {{ order.receiver_phone or '—' }}</p>
+        <p class="mb-1">{{ order.shipping_address }}</p>
+        {% if order.note %}<p class="text-muted mb-1">Ghi chú: {{ order.note }}</p>{% endif %}
+        <p class="small text-muted mb-0">Kênh: {{ 'Bán tại quầy' if order.channel == 'counter' else 'Online' }} · Đặt lúc {{ order.created_at|vn_dt('%d/%m/%Y %H:%M') }}{% if order.handled_by %} · Xử lý: {{ order.handled_by.full_name }}{% endif %}</p>
+        {% if order.channel == 'online' and current_user.has_permission('customer.view') and order.user.is_customer %}
+        <a class="small" href="{{ url_for('admin.customer_detail', user_id=order.user_id) }}">Xem hồ sơ khách hàng →</a>{% endif %}
+    </div>
+    {% if current_user.has_permission('order.process') and transitions %}
+    <div class="admin-panel mb-3">
+        <h5>Cập nhật trạng thái đơn</h5>
+        <div class="d-flex gap-2 flex-wrap">
+        {% for t in transitions if not (t == 'completed' and order.channel != 'counter') %}
+            {% if t in ('shipping', 'completed') and order.payment_method == 'bank_transfer' and not order.is_paid %}
+            <button type="button" class="btn btn-sm btn-secondary" disabled>{{ {'shipping':'🚚 Giao cho đơn vị vận chuyển','completed':'✔ Hoàn thành'}[t] }}</button>
+            <span class="small text-danger align-self-center">Chưa thu được tiền chuyển khoản, chưa thể {{ 'giao hàng' if t == 'shipping' else 'hoàn thành' }}. Hãy "Đánh dấu đã nhận tiền" ở khung Thanh toán bên dưới.</span>
+            {% else %}
+            <form method="POST" action="{{ url_for('admin.update_order_status', order_id=order.id) }}"
+                  {% if t == 'cancelled' %}onsubmit="return confirm('Hủy đơn {{ order.code }}? Tồn kho sẽ được hoàn lại.');"{% endif %}><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="status" value="{{ t }}"><input type="hidden" name="next" value="{{ request.path }}">
+                <button class="btn btn-sm {{ 'btn-outline-danger' if t == 'cancelled' else 'btn-success' }}">{{ {'confirmed':'✅ Xác nhận','shipping':'🚚 Giao cho đơn vị vận chuyển','completed':'✔ Hoàn thành','cancelled':'❌ Hủy đơn'}[t] }}</button>
+            </form>
+            {% endif %}
+        {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+    {% include "partials/_shipment_admin.html" %}
+    {% include "partials/_order_timeline.html" %}
+    <div class="admin-panel mb-3">
+        <h5>Thanh toán</h5>
+        <p class="mb-2">{% if order.payment_method == 'cod' %}{{ 'Tiền mặt tại quầy' if order.channel == 'counter' else 'COD' }}{% else %}Chuyển khoản{% endif %}
+            {% if order.is_paid %}<span class="badge bg-success">Đã thu tiền</span>{% else %}<span class="badge bg-warning text-dark">Chưa thu tiền</span>{% endif %}</p>
+        {% if order.payment_method == 'bank_transfer' %}
+        {% if order.payos_order_code %}<p class="small text-muted mb-2">Thanh toán qua payOS: hệ thống tự ghi nhận khi nhận được tiền. Số tiền cần thu: <strong class="text-dark">{{ order.total_amount | vnd }}</strong>.</p>
+        {% else %}<p class="small text-muted mb-2">Đơn chuyển khoản, số tiền cần thu: <strong class="text-dark">{{ order.total_amount | vnd }}</strong>.</p>{% endif %}
+        {% endif %}
+        {% if current_user.has_permission('order.process') and order.status != 'cancelled' %}
+        <form method="POST" action="{{ url_for('admin.mark_paid', order_id=order.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.path }}">
+            <button class="btn btn-sm btn-outline-secondary" {% if order.is_paid %}onclick="return confirm('Bỏ đánh dấu đã thu tiền? Đơn chuyển khoản sẽ không thể giao hoặc hoàn thành cho đến khi đánh dấu lại.')"{% endif %}>{{ 'Bỏ đánh dấu đã thu' if order.is_paid else 'Đánh dấu đã nhận tiền' }}</button></form>
+        {% endif %}
+    </div>
+    {% if order.refund_status %}
+    <div class="admin-panel mb-3 border border-{{ 'warning' if order.refund_status == 'pending' else 'success' }}">
+        <h5>Hoàn tiền — {{ 'Chờ hoàn tiền' if order.refund_status == 'pending' else 'Đã hoàn tiền' }}</h5>
+        <p class="mb-1">Số tiền cần hoàn cho khách: <strong>{{ order.refund_amount | vnd }}</strong>
+            <span class="small text-muted">(đơn chuyển khoản đã thu tiền, bị hủy{% if order.refund_requested_at %} lúc {{ order.refund_requested_at|vn_dt('%d/%m/%Y %H:%M') }}{% endif %})</span></p>
+        {% if order.refund_status == 'pending' %}
+            {% if current_user.has_permission('order.process') %}
+            <p class="small text-muted mb-2">Chuyển khoản lại cho khách ({{ order.receiver_name }}{% if order.bank_code %}, ngân hàng đã chọn: {{ order.bank_code }}{% endif %}), sau đó ghi mã giao dịch hoặc ghi chú rồi bấm "Đã hoàn tiền".</p>
+            <form method="POST" action="{{ url_for('admin.refund_order', order_id=order.id) }}" class="d-flex flex-wrap gap-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input name="refund_note" class="form-control form-control-sm" style="max-width:340px" maxlength="255" minlength="3" required placeholder="Mã giao dịch hoàn tiền / ghi chú">
+                <button class="btn btn-sm btn-success" onclick="return confirm('Xác nhận đã chuyển khoản hoàn {{ order.refund_amount | vnd }} cho khách?')">✔ Đã hoàn tiền</button>
+            </form>
+            {% else %}<p class="small text-muted mb-0">Đang chờ nhân viên xử lý đơn chuyển khoản hoàn tiền.</p>{% endif %}
+        {% else %}
+            <p class="mb-0 small">Mã giao dịch / ghi chú: <strong>{{ order.refund_note }}</strong>
+            {% if order.refund_at %} — {{ order.refund_at|vn_dt('%d/%m/%Y %H:%M') }}{% endif %}{% if order.refund_by_id %} — {{ refunder_name }}{% endif %}</p>
+        {% endif %}
+    </div>
+    {% endif %}
+    <a href="{{ url_for('admin.invoice', order_code=order.code) }}" target="_blank" class="btn btn-outline-brand">🖨️ In hóa đơn</a>
+</div>
+</div>
+{% endblock %}

@@ -1,0 +1,67 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}{% if mode == 'add' %}Thêm voucher{% else %}Sửa voucher{% endif %}{% endblock %}
+{% block page_title %}{% if mode == 'add' %}Thêm voucher mới{% else %}Sửa voucher: {{ voucher.code }}{% endif %}{% endblock %}
+
+{% block content %}
+<div class="admin-panel">
+<form method="POST" class="col-md-8">
+    {{ form.hidden_tag() }}
+
+    <div class="mb-3">
+        {{ form.code.label(class="form-label") }}
+        {{ form.code(class="form-control") }}
+    </div>
+
+    <div class="mb-3">
+        {{ form.description.label(class="form-label") }}
+        {{ form.description(class="form-control") }}
+    </div>
+
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            {{ form.discount_type.label(class="form-label") }}
+            {{ form.discount_type(class="form-select") }}
+        </div>
+        <div class="col-md-6 mb-3">
+            {{ form.discount_value.label(class="form-label") }}
+            {{ form.discount_value(class="form-control") }}
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            {{ form.max_discount_amount.label(class="form-label") }}
+            {{ form.max_discount_amount(class="form-control") }}
+        </div>
+        <div class="col-md-6 mb-3">
+            {{ form.min_order_amount.label(class="form-label") }}
+            {{ form.min_order_amount(class="form-control") }}
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            {{ form.usage_limit.label(class="form-label") }}
+            {{ form.usage_limit(class="form-control") }}
+        </div>
+        <div class="col-md-6 mb-3">
+            {{ form.expires_at.label(class="form-label") }}
+            {{ form.expires_at(class="form-control", placeholder="2026-12-31 23:59") }}
+        </div>
+    </div>
+
+    <div class="mb-3">
+        {{ form.branch_id.label(class="form-label") }}
+        {{ form.branch_id(class="form-select") }}
+    </div>
+
+    <div class="form-check mb-3">
+        {{ form.active(class="form-check-input") }}
+        {{ form.active.label(class="form-check-label") }}
+    </div>
+
+    {{ form.submit(class="btn btn-brand") }}
+    <a href="{{ url_for('admin.vouchers') }}" class="btn btn-outline-secondary">Hủy</a>
+</form>
+</div>
+{% endblock %}

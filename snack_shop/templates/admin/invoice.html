@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8"><title>Hóa đơn {{ order.code }}</title>
+<style>
+body{font-family:Arial,sans-serif;max-width:420px;margin:20px auto;color:#222;font-size:14px}
+h2,h4{text-align:center;margin:4px 0} .c{text-align:center;color:#555;font-size:12px}
+table{width:100%;border-collapse:collapse;margin:10px 0} th,td{padding:4px 2px;border-bottom:1px dashed #bbb;text-align:left} td.r,th.r{text-align:right}
+.tot td{border:none;font-weight:bold} .no-print{text-align:center;margin-top:16px}
+@media print{.no-print{display:none}}
+</style></head><body>
+<h2>{{ store.store_name }}</h2>
+<div class="c">{{ store.store_address }}<br>ĐT: {{ store.store_phone }}</div>
+<h4>HÓA ĐƠN BÁN HÀNG</h4>
+<div class="c">Mã: {{ order.code }} · {{ order.created_at|vn_dt('%d/%m/%Y %H:%M') }}</div>
+<p>Khách: {{ order.receiver_name }}{% if order.receiver_phone %} — {{ order.receiver_phone }}{% endif %}<br>
+{% if order.channel == 'online' %}Giao đến: {{ order.shipping_address }}<br>{% endif %}
+Thu ngân: {{ order.handled_by.full_name if order.handled_by else '—' }}</p>
+<table><thead><tr><th>Sản phẩm</th><th class="r">SL</th><th class="r">Đơn giá</th><th class="r">T.tiền</th></tr></thead><tbody>
+{% for i in order.items %}<tr><td>{{ i.product_name }}</td><td class="r">{{ i.quantity }}</td><td class="r">{{ i.price | vnd }}</td><td class="r">{{ i.subtotal | vnd }}</td></tr>{% endfor %}
+</tbody></table>
+<table class="tot">
+<tr><td>Tạm tính</td><td class="r">{{ order.subtotal_amount | vnd }}</td></tr>
+{% if order.discount_amount %}<tr><td>Giảm giá{% if order.voucher_codes %} ({{ order.voucher_codes }}){% endif %}</td><td class="r">-{{ order.discount_amount | vnd }}</td></tr>{% endif %}
+<tr><td>TỔNG CỘNG</td><td class="r">{{ order.total_amount | vnd }}</td></tr>
+<tr><td>Thanh toán</td><td class="r">{{ 'Tiền mặt / COD' if order.payment_method == 'cod' else 'Chuyển khoản' }} — {{ 'Đã thu' if order.is_paid else 'Chưa thu' }}</td></tr>
+</table>
+<div class="c">Cảm ơn quý khách!</div>
+<div class="no-print"><button onclick="window.print()">🖨️ In</button></div>
+</body></html>

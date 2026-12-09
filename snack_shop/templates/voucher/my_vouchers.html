@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Voucher của tôi{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+<h3 class="section-title mb-4">🎟️ Voucher của tôi</h3>
+
+{% if saved_vouchers %}
+<div class="row g-3">
+    {% for sv in saved_vouchers %}
+    {% set v = sv.voucher %}
+    <div class="col-md-4">
+        <div class="voucher-card h-100" style="{% if not v.is_valid_now or v.code in used_codes %}opacity:0.5;{% endif %}">
+            <span class="badge mb-2" style="background-color:#E4292C;">{{ v.code }}</span>
+            <p class="mb-1 fw-bold">
+                {% if v.discount_type == 'percent' %}
+                Giảm {{ v.discount_value }}%{% if v.max_discount_amount %} (tối đa {{ v.max_discount_amount | vnd }}){% endif %}
+                {% else %}
+                Giảm {{ v.discount_value | vnd }}
+                {% endif %}
+            </p>
+            <p class="small text-muted mb-2">{{ v.description or '' }}</p>
+            <p class="small text-muted mb-0">Đơn tối thiểu: {{ v.min_order_amount | vnd }}</p>
+            {% if v.days_left is not none %}
+                {% if v.days_left <= 3 %}
+                <span class="expiry-badge urgent d-block">⏳ Còn {{ v.days_left }} ngày</span>
+                {% else %}
+                <span class="expiry-badge normal d-block">Còn {{ v.days_left }} ngày</span>
+                {% endif %}
+            {% endif %}
+            {% if v.code in used_codes %}
+            <p class="small text-muted fw-bold mt-2 mb-0">✔️ Bạn đã dùng mã này</p>
+            {% elif not v.is_valid_now %}
+            <p class="small text-danger fw-bold mt-2 mb-0">Đã hết hạn / hết lượt dùng</p>
+            {% else %}
+            <p class="small text-success mt-2 mb-0">Có thể dùng ngay khi thanh toán</p>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<p class="text-muted">Bạn chưa lưu mã giảm giá nào.</p>
+<a href="{{ url_for('voucher.list_vouchers') }}" class="btn btn-brand">Xem mã giảm giá</a>
+{% endif %}
+</div>
+{% endblock %}

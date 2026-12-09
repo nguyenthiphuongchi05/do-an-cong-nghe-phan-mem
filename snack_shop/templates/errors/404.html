@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Không tìm thấy trang{% endblock %}
+{% block content %}
+<div class="container py-5 text-center">
+    <h1 class="display-3 fw-bold">404</h1>
+    <h4>Không tìm thấy trang</h4>
+    <p class="text-muted">Trang bạn tìm không tồn tại hoặc đã bị di chuyển.</p>
+    <a href="{{ url_for('home.index') }}" class="btn btn-brand">Về trang chủ</a>
+</div>
+{% endblock %}

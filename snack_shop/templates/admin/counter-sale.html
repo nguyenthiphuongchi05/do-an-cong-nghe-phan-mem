@@ -1,0 +1,56 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Bán tại quầy{% endblock %}
+{% block page_title %}Bán hàng tại quầy & lập hóa đơn{% endblock %}
+
+{% block content %}
+<div class="admin-panel">
+<form method="POST" id="saleForm"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row g-2 mb-3">
+        <div class="col-md-4"><input name="customer_name" class="form-control" placeholder="Tên khách (bỏ trống = Khách lẻ)"></div>
+        <div class="col-md-3"><input name="customer_phone" class="form-control" placeholder="SĐT (không bắt buộc)"></div>
+        <div class="col-md-3"><select name="payment_method" class="form-select"><option value="cash">Tiền mặt</option><option value="bank">Chuyển khoản</option></select></div>
+    </div>
+    <table class="table admin-table align-middle" id="lines">
+        <thead><tr><th>Sản phẩm</th><th style="width:110px;">Số lượng</th><th style="width:130px;">Thành tiền</th><th style="width:50px;"></th></tr></thead>
+        <tbody></tbody>
+    </table>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="addLine">+ Thêm dòng</button>
+    <div class="text-end fs-5 my-3">Tổng: <strong id="grand">0đ</strong></div>
+    <button class="btn btn-brand">Lập hóa đơn</button>
+</form>
+</div>
+<template id="lineTpl">
+<tr>
+    <td><select name="product_id" class="form-select form-select-sm">
+        {% for p in products %}{% set av = p.stock - p.expired_stock() %}{% if av > 0 %}<option value="{{ p.id }}" data-price="{{ p.final_price }}" data-stock="{{ av }}">{{ p.name }} — {{ p.final_price | vnd }} (còn {{ av }})</option>{% endif %}{% endfor %}
+    </select></td>
+    <td><input type="number" name="quantity" min="1" value="1" class="form-control form-control-sm"></td>
+    <td class="sub">0đ</td>
+    <td><button type="button" class="btn btn-sm btn-outline-danger rm">✕</button></td>
+</tr>
+</template>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function(){
+  const tbody = document.querySelector('#lines tbody'), tpl = document.getElementById('lineTpl');
+  const fmt = n => n.toLocaleString('vi-VN') + 'đ';
+  function recalc(){
+    let total = 0;
+    tbody.querySelectorAll('tr').forEach(tr => {
+      const opt = tr.querySelector('select').selectedOptions[0];
+      const qty = parseInt(tr.querySelector('input').value) || 0;
+      const sub = opt ? parseInt(opt.dataset.price) * qty : 0;
+      tr.querySelector('.sub').textContent = fmt(sub); total += sub;
+    });
+    document.getElementById('grand').textContent = fmt(total);
+  }
+  function addLine(){ tbody.appendChild(tpl.content.cloneNode(true)); recalc(); }
+  document.getElementById('addLine').onclick = addLine;
+  tbody.addEventListener('input', recalc); tbody.addEventListener('change', recalc);
+  tbody.addEventListener('click', e => { if (e.target.classList.contains('rm')) { e.target.closest('tr').remove(); recalc(); }});
+  addLine();
+})();
+</script>
+{% endblock %}

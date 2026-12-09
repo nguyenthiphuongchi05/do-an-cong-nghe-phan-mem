@@ -1,0 +1,50 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Tồn kho{% endblock %}
+{% block page_title %}Tra cứu sản phẩm & tồn kho{% endblock %}
+{% block content %}
+<div class="admin-panel mb-4">
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-4"><input name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Tên sản phẩm..."></div>
+    <div class="col-md-3"><select name="category" class="form-select form-select-sm"><option value="">Mọi danh mục</option>
+        {% for c in categories %}<option value="{{ c.id }}" {% if category_id == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+    <div class="col-md-3"><select name="filter" class="form-select form-select-sm">
+        <option value="">Tất cả</option><option value="low" {% if filt == 'low' %}selected{% endif %}>Sắp hết ({{ low_count }})</option><option value="out" {% if filt == 'out' %}selected{% endif %}>Hết hàng ({{ out_count }})</option></select></div>
+    <div class="col-auto"><button class="btn btn-sm btn-brand">Lọc</button></div>
+</form>
+<div class="table-responsive"><table class="table admin-table align-middle mb-0">
+<thead><tr><th>Sản phẩm</th><th>Danh mục</th><th>Giá bán</th>{% if current_user.has_permission('product.manage') %}<th>Giá vốn</th>{% endif %}<th>Tồn kho</th><th></th></tr></thead><tbody>
+{% for p in products %}<tr>
+<td><img src="{{ p.image_url }}" style="width:36px;height:36px;object-fit:cover;" class="rounded me-2">{{ p.name }}</td><td>{{ p.category.name }}</td><td>{{ p.final_price | vnd }}</td>
+{% if current_user.has_permission('product.manage') %}<td>{{ p.cost_price | vnd if p.cost_price is not none else '—' }}</td>{% endif %}
+<td>{{ p.stock }} {% set ex = p.expired_stock() %}{% if ex > 0 %}<span class="badge bg-danger">Hết hạn {{ ex }} · không bán</span> {% endif %}{% if p.is_out_of_stock %}<span class="badge bg-danger">Hết hàng</span>{% elif p.is_low_stock %}<span class="badge" style="background:#FFB020;color:#4a2e00;">Sắp hết</span>{% endif %}</td>
+<td>{% if current_user.has_permission('product.manage') %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin.edit_product', product_id=p.id) }}">Sửa</a>{% endif %}</td></tr>
+{% else %}<tr><td colspan="6" class="text-muted text-center">Không có sản phẩm phù hợp.</td></tr>{% endfor %}
+</tbody></table></div></div>
+
+<div class="admin-panel">
+<h5 class="mb-1">⏰ Hàng gần hết hạn (trong 30 ngày) hoặc đã quá hạn</h5>
+<p class="small text-muted">Theo dõi theo lô nhập kho. "Còn lại trong lô" là số hàng của lô đó chưa bán (dùng để biết phải trả, hủy hay bán sớm bao nhiêu); "tồn hiện tại" là tổng tồn của sản phẩm, gồm cả các lô khác. Lô quá hạn (đỏ) không được bán; lô còn dưới 30 ngày (vàng) chỉ là cảnh báo. Lô quá hạn còn từ {{ return_min }} sản phẩm trở lên được trả nhà cung cấp; còn ít hơn thì hủy bằng phiếu điều chỉnh tồn kho (lý do "Hàng hỏng / hết hạn").</p>
+<table class="table admin-table align-middle mb-0"><thead><tr><th>Sản phẩm</th><th>Phiếu nhập</th><th>SL lô</th><th>Còn lại trong lô</th><th>Hạn dùng</th><th>Tồn hiện tại</th><th>Cách xử lý</th></tr></thead><tbody>
+{% for l in near_expiry %}{% set rem = l.remaining_quantity %}{% set expired = l.expiry_date < today %}
+<tr><td>{{ l.product.name }}</td><td><a href="{{ url_for('receipt.receipt_detail', code=l.receipt.code) }}">{{ l.receipt.code }}</a></td><td>{{ l.received_quantity }}</td>
+<td><b class="{{ 'text-danger' if expired else '' }}">{{ rem if rem is not none else '—' }}</b>{% if rem is not none %} sản phẩm{% endif %}</td>
+<td>{{ l.expiry_date|vn_dt('%d/%m/%Y') }} {% if expired %}<span class="badge bg-danger">Quá hạn {{ (today - l.expiry_date).days }} ngày · không bán</span>{% else %}<span class="badge bg-warning text-dark">Sắp hết hạn · còn {{ (l.expiry_date - today).days }} ngày</span>{% endif %}</td><td>{{ l.product.stock }}</td>
+<td>
+{% if rem is none %}<span class="small text-muted">Lô cũ chưa theo dõi số còn lại, hãy kiểm kê.</span>
+{% elif expired %}
+  {% if rem >= return_min %}<div class="small mb-1"><b>Còn {{ rem }} sản phẩm quá hạn → trả nhà cung cấp</b> (từ {{ return_min }} trở lên)</div>
+    {% if current_user.has_permission('receipt.manage') %}<form method="POST" action="{{ url_for('receipt.return_expired_lot', item_id=l.id) }}" onsubmit="return confirm('Trả {{ rem }} {{ l.product.name }} cho nhà cung cấp?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger text-nowrap">Trả {{ rem }} cho nhà cung cấp</button></form>{% endif %}
+  {% else %}<div class="small"><b>Chỉ còn {{ rem }} sản phẩm quá hạn → hủy bỏ</b> (dưới {{ return_min }}, không trả nhà cung cấp)</div>
+    {% if current_user.has_permission('stock.adjust') %}<a class="btn btn-sm btn-outline-secondary text-nowrap mt-1" href="{{ url_for('adjust.create_adjustment') }}">Lập phiếu điều chỉnh (hủy)</a>{% endif %}{% endif %}
+{% else %}<div class="small"><b>Còn {{ rem }} sản phẩm, {{ (l.expiry_date - today).days }} ngày nữa hết hạn → bán sớm</b> (ưu tiên bán, giảm giá nếu cần). Hết hạn mà chưa bán hết thì {% if rem >= return_min %}trả nhà cung cấp{% else %}hủy bỏ{% endif %}.</div>
+{% endif %}</td></tr>
+{% else %}<tr><td colspan="7" class="text-muted text-center">Không có lô hàng nào sắp hết hạn.</td></tr>{% endfor %}
+</tbody></table></div>
+
+<div class="admin-panel mt-3">
+<h5 class="mb-2">↩️ Phiếu trả hàng hết hạn cho nhà cung cấp (gần đây)</h5>
+<table class="table admin-table mb-0"><thead><tr><th>Mã phiếu</th><th>Ngày</th><th>Nhà cung cấp</th><th>Sản phẩm</th><th>Số lượng</th><th>Giá trị</th><th>Lý do</th></tr></thead><tbody>
+{% for r in returns %}<tr><td>{{ r.code }}</td><td>{{ r.created_at|vn_dt }}</td><td>{{ r.supplier.name }}</td><td>{{ r.product.name }}</td><td>{{ r.quantity }}</td><td>{{ r.amount | vnd }}</td><td>{{ r.reason }}</td></tr>
+{% else %}<tr><td colspan="7" class="text-muted text-center">Chưa có phiếu trả hàng.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

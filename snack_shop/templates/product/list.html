@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Sản phẩm{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="cat-pills mb-4">
+        <a href="{{ url_for('product.list_products') }}" class="cat-pill {% if not current_category %}active{% endif %}">Tất cả</a>
+        {% for cat in categories %}
+        <a href="{{ url_for('product.list_products', **{'danh-muc': cat.slug}) }}"
+           class="cat-pill {% if current_category == cat.slug %}active{% endif %}">{{ cat.icon }} {{ cat.name }}</a>
+        {% endfor %}
+    </div>
+
+    {% if keyword %}<p>Kết quả tìm kiếm cho: <strong>{{ keyword }}</strong></p>{% endif %}
+    <div class="row g-4">
+        {% for p in products %}
+        <div class="col-6 col-md-4 col-lg-3">
+            {% include "partials/_product_card.html" %}
+        </div>
+        {% else %}
+        <p class="text-muted">Không tìm thấy sản phẩm nào.</p>
+        {% endfor %}
+    </div>
+
+        {% if pagination and pagination.pages > 1 %}
+        <nav class="mt-4">
+            <ul class="pagination justify-content-center">
+                {% set qs = {} %}
+                {% if current_category %}{% set _ = qs.update({'danh-muc': current_category}) %}{% endif %}
+                {% if keyword %}{% set _ = qs.update({'q': keyword}) %}{% endif %}
+                {% for num in range(1, pagination.pages + 1) %}
+                <li class="page-item {% if num == pagination.page %}active{% endif %}">
+                    <a class="page-link" href="{{ url_for('product.list_products', page=num, **qs) }}">{{ num }}</a>
+                </li>
+                {% endfor %}
+            </ul>
+        </nav>
+        {% endif %}
+</div>
+{% endblock %}

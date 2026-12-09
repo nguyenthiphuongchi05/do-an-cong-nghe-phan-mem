@@ -1,0 +1,24 @@
+{# Thanh toán chuyển khoản qua payOS (QR VietQR). Cần biến: order. #}
+<div class="pay-card text-start">
+    <div class="pay-body d-block">
+        <div class="mb-2"><strong>Thanh toán chuyển khoản qua payOS</strong>
+            {% if not order.is_paid and order.status != 'cancelled' %}<span class="small text-muted d-block">Quét mã VietQR bằng app ngân hàng bất kỳ. Số tiền và nội dung được điền sẵn.</span>{% endif %}</div>
+        <div class="mb-2">Số tiền: <strong>{{ order.total_amount | vnd }}</strong></div>
+        {% if order.is_paid %}
+        <span class="badge bg-success">Đã nhận được tiền</span>
+        <div class="small text-success mt-2">Cảm ơn bạn! Thanh toán đã hoàn tất.</div>
+        {% elif order.status == 'cancelled' %}
+        <span class="badge bg-secondary">Đơn đã hủy</span>
+        {% else %}
+        <span class="badge bg-warning text-dark mb-2">Chờ thanh toán</span>
+        {% set dl = payment_deadline(order) %}
+        {% if dl %}<div class="small text-danger mb-2">Vui lòng thanh toán trước {{ dl | vn_dt }} — quá hạn đơn sẽ tự động bị hủy.</div>{% endif %}
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-brand btn-sm" href="{{ url_for('order.payos_pay', order_code=order.code) }}">Thanh toán qua payOS (hiện mã QR)</a>
+            {% if order.payos_order_code %}
+            <a class="btn btn-outline-brand btn-sm" href="{{ url_for('order.payos_return', order_code=order.code) }}">Tôi đã thanh toán, kiểm tra lại</a>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>

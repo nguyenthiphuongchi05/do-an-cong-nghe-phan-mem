@@ -1,0 +1,27 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Phiếu nhập hàng{% endblock %}
+{% block page_title %}Phiếu nhập hàng{% endblock %}
+{% block content %}
+<div class="admin-panel">
+<div class="admin-panel-header">
+    <form method="get" class="d-flex gap-2">
+        <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="">Tất cả trạng thái</option>
+            {% for s, l in [('pending','Chờ nhập hàng'),('completed','Đã nhập kho'),('cancelled','Đã hủy')] %}<option value="{{ s }}" {% if status == s %}selected{% endif %}>{{ l }}</option>{% endfor %}
+        </select>
+    </form>
+    {% if current_user.has_permission('receipt.manage') %}<a href="{{ url_for('receipt.create_receipt') }}" class="btn btn-brand">+ Lập phiếu nhập</a>{% endif %}
+</div>
+{% if not current_user.has_permission('receipt.manage') %}<p class="small text-muted">Chỉ hiển thị các phiếu được phân công cho bạn.</p>{% endif %}
+<div class="table-responsive"><table class="table admin-table align-middle mb-0">
+<thead><tr><th>Mã phiếu</th><th>Nhà cung cấp</th><th>Mặt hàng</th><th>Giá trị</th><th>Phân công</th><th>Trạng thái</th><th>Ngày lập</th></tr></thead><tbody>
+{% for r in receipts %}<tr>
+<td><a href="{{ url_for('receipt.receipt_detail', code=r.code) }}" class="fw-bold">{{ r.code }}</a></td>
+<td>{{ r.supplier.name }}</td><td>{{ r.items|length }}</td>
+<td>{{ (r.total_amount if r.status == 'completed' else r.expected_amount) | vnd }}</td>
+<td>{{ r.assigned_to.full_name if r.assigned_to else '— chưa phân công —' }}</td>
+<td><span class="badge {{ r.status_class }}">{{ r.status_label }}</span></td>
+<td>{{ r.created_at|vn_dt('%d/%m/%Y') }}</td></tr>
+{% else %}<tr><td colspan="7" class="text-muted text-center">Chưa có phiếu nhập nào.</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

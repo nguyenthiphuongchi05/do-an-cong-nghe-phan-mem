@@ -1,0 +1,44 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Tài khoản & phân quyền{% endblock %}
+{% block page_title %}Tài khoản & phân quyền{% endblock %}
+{% block content %}
+<div class="admin-panel mb-4">
+<div class="admin-panel-header">
+    <form method="get" class="d-flex gap-2 flex-wrap">
+        <input name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Tên, email, SĐT..." style="width:220px;">
+        <select name="role" class="form-select form-select-sm" style="width:150px;"><option value="">Mọi vai trò</option>
+            {% for r in ['admin','chain_manager','manager','staff','customer'] %}<option value="{{ r }}" {% if role == r %}selected{% endif %}>{{ ROLE_LABELS[r] }}</option>{% endfor %}</select>
+        <button class="btn btn-sm btn-brand">Lọc</button>
+    </form>
+    <a href="{{ url_for('system.create_user') }}" class="btn btn-brand">+ Tạo tài khoản</a>
+</div>
+<div class="table-responsive"><table class="table admin-table align-middle mb-0">
+<thead><tr><th>Họ tên</th><th>Email</th><th>Vai trò</th><th>Chi nhánh</th><th>Trạng thái</th><th>Đăng nhập gần nhất</th><th>Thao tác</th></tr></thead><tbody>
+{% for u in users %}<tr>
+<td>{{ u.full_name }}<div class="small text-muted">{{ u.phone or '' }}</div></td><td>{{ u.email }}</td>
+<td><span class="badge {{ u.role_badge_class }}">{{ u.role_label }}</span></td>
+<td class="small">{{ u.branch.code if u.branch else '—' }}</td>
+<td>{% if u.is_locked %}<span class="badge bg-secondary">Đã khóa</span>{% else %}<span class="badge bg-success">Hoạt động</span>{% endif %}</td>
+<td class="small">{{ u.last_login_at|vn_dt('%d/%m/%Y %H:%M') if u.last_login_at else '—' }}</td>
+<td><div class="d-flex flex-wrap gap-1">
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('system.edit_user', user_id=u.id) }}">Sửa / phân quyền</a>
+    {% if u.id != current_user.id %}
+    <form method="POST" action="{{ url_for('system.toggle_lock', user_id=u.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm {{ 'btn-outline-success' if u.is_locked else 'btn-outline-warning' }}">{{ 'Mở khóa' if u.is_locked else 'Khóa' }}</button></form>
+    {% endif %}
+    <details class="status-more"><summary class="btn btn-sm btn-outline-danger">Đặt lại MK</summary>
+        <form method="POST" action="{{ url_for('system.reset_password', user_id=u.id) }}" class="d-flex gap-1 mt-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input name="new_password" class="form-control form-control-sm" placeholder="Mật khẩu mới (trống = tự tạo)"><button class="btn btn-sm btn-outline-brand">OK</button></form></details>
+</div></td></tr>
+{% else %}<tr><td colspan="7" class="text-muted text-center">Không có tài khoản.</td></tr>{% endfor %}
+</tbody></table></div></div>
+
+<div class="admin-panel">
+<h5 class="mb-3">Bảng phân quyền theo vai trò</h5>
+<div class="table-responsive"><table class="table admin-table align-middle mb-0">
+<thead><tr><th>Chức năng</th><th class="text-center">Admin</th><th class="text-center">Quản lý chuỗi</th><th class="text-center">Quản lý chi nhánh</th><th class="text-center">Nhân viên</th></tr></thead><tbody>
+{% for label, perms in matrix %}<tr><td>{{ label }}</td>
+{% for r in ['admin','chain_manager','manager','staff'] %}<td class="text-center">{{ '✅' if perms[r] else '—' }}</td>{% endfor %}</tr>{% endfor %}
+</tbody></table></div>
+<p class="small text-muted mt-2 mb-0">Khách hàng chỉ mua sắm và xem thông tin của chính mình. Muốn đổi quyền của một vai trò, sửa <code>utils/permissions.py</code>.</p>
+</div>
+{% endblock %}

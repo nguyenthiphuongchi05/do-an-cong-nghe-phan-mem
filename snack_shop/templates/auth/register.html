@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Đăng ký{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+<div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5">
+        <div class="auth-card">
+        <h3 class="fw-bold mb-1">Tạo tài khoản mới</h3>
+        <form method="POST">
+            {{ form.hidden_tag() }}
+            {% for e in form.csrf_token.errors %}<div class="alert alert-danger small py-2">Phiên làm việc đã hết hạn, hãy tải lại trang (F5) rồi thử lại.</div>{% endfor %}
+            <div class="mb-3">
+                {{ form.full_name.label(class="form-label") }}
+                {{ form.full_name(class="form-control") }}
+                {% for e in form.full_name.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="mb-3">
+                {{ form.email.label(class="form-label") }}
+                {{ form.email(class="form-control", type="email", placeholder="tenban@gmail.com") }}
+                {% for e in form.email.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="mb-3">
+                {{ form.phone.label(class="form-label") }}
+                {{ form.phone(class="form-control", type="tel", inputmode="numeric", maxlength="10", minlength="10", pattern="[0-9]{10}", title="Đúng 10 chữ số", placeholder="0912345678") }}
+                {% for e in form.phone.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="mb-3">
+                {{ form.password.label(class="form-label") }}
+                {{ form.password(class="form-control", autocomplete="new-password") }}<div class="form-text">Tối thiểu 8 ký tự, gồm cả chữ và số.</div>
+                {% for e in form.password.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="mb-3">
+                {{ form.confirm_password.label(class="form-label") }}
+                {{ form.confirm_password(class="form-control", autocomplete="new-password") }}
+                {% for e in form.confirm_password.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+            </div>
+            {{ form.submit(class="btn btn-brand w-100 py-2 mt-1") }}
+        </form>
+        <p class="mt-3 mb-0 text-center small">Đã có tài khoản? <a href="{{ url_for('auth.login') }}">Đăng nhập</a></p>
+        </div>
+    </div>
+</div>
+</div>
+{% endblock %}
